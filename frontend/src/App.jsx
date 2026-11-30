@@ -20,6 +20,7 @@ import UserDashboard from './components/users/UserDashboard';
 
 // Guest Profile & Audit Management
 import GuestProfile from './components/guest/GuestProfile';
+import GuestExportPage from './components/guest/GuestExportPage';
 
 // Reusable Form
 import ReusableEventForm from './components/form/ReusableEventForm';
@@ -55,6 +56,7 @@ function App() {
             <Route index element={<AdminDashboard />} />
             <Route path="dashboard" element={<AdminDashboard />} />
             <Route path="guests" element={<AdminGuests />} />
+            <Route path="guests/export" element={<GuestExportPage portal="admin" />} />
             <Route path="guests/:id" element={<GuestProfile portal="admin" />} />
             <Route path="employees" element={<AdminEmployees />} />
             <Route path="form" element={<ReusableEventForm portalType="admin" />} />
@@ -75,6 +77,7 @@ function App() {
             <Route index element={<UserDashboard />} />
             <Route path="dashboard" element={<UserDashboard />} />
             <Route path="all" element={<UserGuestList />} />
+            <Route path="guests/export" element={<GuestExportPage portal="user" />} />
             <Route path="guests/:id" element={<GuestProfile portal="user" />} />
             <Route path="form" element={<ReusableEventForm portalType="user" />} />
             <Route path="appointmentform" element={<AppointmentForm portalType="user" />} />
@@ -94,6 +97,7 @@ function App() {
             <Route index element={<UserDashboard />} />
             <Route path="dashboard" element={<UserDashboard />} />
             <Route path="all" element={<UserGuestList />} />
+            <Route path="guests/export" element={<GuestExportPage portal="user" />} />
             <Route path="guests/:id" element={<GuestProfile portal="user" />} />
             <Route path="form" element={<ReusableEventForm portalType="user" />} />
             <Route path="appointmentform" element={<AppointmentForm portalType="user" />} />

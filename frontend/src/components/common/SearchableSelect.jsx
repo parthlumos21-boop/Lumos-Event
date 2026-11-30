@@ -1,147 +1,271 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Search, Check, X } from 'lucide-react';
-import clsx from 'clsx';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { ChevronDown, Search, X, Check, Loader2 } from 'lucide-react';
 
-const SearchableSelect = ({
+/**
+ * Reusable, lightweight, keyboard-accessible searchable dropdown (single & multi-select).
+ * Options can be strings or `{ value, label }` objects.
+ */
+export const SearchableSelect = ({
   options = [],
   value,
   onChange,
-  placeholder = 'Select an option',
-  searchPlaceholder = 'Search options...',
-  label,
-  error,
-  required = false,
+  multiple = false,
+  placeholder = 'Select...',
+  searchPlaceholder = 'Search...',
+  loading = false,
+  emptyText = 'No options found',
+  disabled = false,
   className = ''
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [highlightIdx, setHighlightIdx] = useState(0);
+
   const containerRef = useRef(null);
   const searchInputRef = useRef(null);
 
-  // Close dropdown on click outside
+  const normalizedOptions = useMemo(
+    () =>
+      options.map((opt) =>
+        typeof opt === 'object' && opt !== null
+          ? { value: String(opt.value), label: String(opt.label ?? opt.value) }
+          : { value: String(opt), label: String(opt) }
+      ),
+    [options]
+  );
+
+  const filteredOptions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return normalizedOptions;
+    return normalizedOptions.filter((opt) => opt.label.toLowerCase().includes(q));
+  }, [normalizedOptions, query]);
+
+  const selectedArray = useMemo(() => {
+    if (multiple) {
+      return Array.isArray(value) ? value.map(String) : [];
+    }
+    return value !== undefined && value !== null && String(value) !== '' ? [String(value)] : [];
+  }, [value, multiple]);
+
+  const selectedSet = useMemo(() => new Set(selectedArray), [selectedArray]);
+
+  const labelMap = useMemo(
+    () => new Map(normalizedOptions.map((o) => [o.value, o.label])),
+    [normalizedOptions]
+  );
+
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setIsOpen(false);
+    if (!open) return;
+    setHighlightIdx(0);
+    const timer = setTimeout(() => searchInputRef.current?.focus(), 0);
+
+    const handleOutside = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    document.addEventListener('mousedown', handleOutside);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('mousedown', handleOutside);
+    };
+  }, [open]);
 
-  // Focus search input when dropdown opens
-  useEffect(() => {
-    if (isOpen && searchInputRef.current) {
-      searchInputRef.current.focus();
+  const handleToggleOption = (optVal) => {
+    if (multiple) {
+      const next = selectedSet.has(optVal)
+        ? selectedArray.filter((v) => v !== optVal)
+        : [...selectedArray, optVal];
+      onChange?.(next);
     } else {
-      setSearchTerm('');
+      onChange?.(selectedSet.has(optVal) ? '' : optVal);
+      setOpen(false);
+      setQuery('');
     }
-  }, [isOpen]);
-
-  const filteredOptions = options.filter(opt => {
-    const labelText = typeof opt === 'string' ? opt : (opt.label || opt.value);
-    return labelText.toLowerCase().includes(searchTerm.toLowerCase());
-  });
-
-  const selectedOption = options.find(opt => {
-    const val = typeof opt === 'string' ? opt : opt.value;
-    return val === value;
-  });
-
-  const displayLabel = selectedOption
-    ? (typeof selectedOption === 'string' ? selectedOption : selectedOption.label)
-    : placeholder;
-
-  const handleSelect = (opt) => {
-    const val = typeof opt === 'string' ? opt : opt.value;
-    onChange(val);
-    setIsOpen(false);
   };
 
-  const handleClear = (e) => {
-    e.stopPropagation();
-    onChange('');
+  const handleClearAll = (e) => {
+    e?.stopPropagation();
+    onChange?.(multiple ? [] : '');
   };
+
+  const handleSelectAllFiltered = () => {
+    if (!multiple) return;
+    const allFilteredSelected =
+      filteredOptions.length > 0 && filteredOptions.every((o) => selectedSet.has(o.value));
+
+    if (allFilteredSelected) {
+      const removeSet = new Set(filteredOptions.map((o) => o.value));
+      onChange?.(selectedArray.filter((v) => !removeSet.has(v)));
+    } else {
+      const next = new Set(selectedArray);
+      filteredOptions.forEach((o) => next.add(o.value));
+      onChange?.(Array.from(next));
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (!open) {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (!disabled) setOpen(true);
+      }
+      return;
+    }
+
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      setOpen(false);
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlightIdx((prev) => (filteredOptions.length ? (prev + 1) % filteredOptions.length : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlightIdx((prev) =>
+        filteredOptions.length ? (prev - 1 + filteredOptions.length) % filteredOptions.length : 0
+      );
+    } else if (e.key === 'Enter' && filteredOptions[highlightIdx]) {
+      e.preventDefault();
+      handleToggleOption(filteredOptions[highlightIdx].value);
+    }
+  };
+
+  const allFilteredSelected =
+    multiple && filteredOptions.length > 0 && filteredOptions.every((o) => selectedSet.has(o.value));
 
   return (
-    <div className={clsx('relative w-full', className)} ref={containerRef}>
-      {label && (
-        <label className="block text-sm font-medium mb-1.5 text-gray-700 font-sans">
-          {label} {required && <span className="text-red-500">*</span>}
-        </label>
-      )}
-
-      {/* Dropdown Trigger */}
+    <div ref={containerRef} className={`relative ${className}`} onKeyDown={handleKeyDown}>
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className={clsx(
-          'w-full px-4 py-3 rounded-xl border bg-white text-left font-sans flex items-center justify-between transition-all focus:outline-none focus:ring-2',
-          error ? 'border-red-500 focus:ring-red-200' : 'border-gray-300 hover:border-[#31747d]/50 focus:ring-[#31747d]/20',
-          value ? 'text-[#31747d] font-medium' : 'text-gray-400'
-        )}
+        disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => !disabled && setOpen((prev) => !prev)}
+        className="w-full min-h-[34px] px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 hover:bg-white focus:bg-white focus:border-[#31747d] focus:outline-none transition-colors flex items-center justify-between gap-1.5 cursor-pointer disabled:opacity-50"
       >
-        <span className="truncate">{displayLabel}</span>
-        <div className="flex items-center gap-1.5 shrink-0 ml-2">
-          {value && (
+        <div className="flex-1 min-w-0 text-left truncate">
+          {selectedArray.length === 0 ? (
+            <span className="text-gray-400">{placeholder}</span>
+          ) : multiple ? (
+            <div className="flex items-center gap-1 overflow-hidden">
+              <span className="px-1.5 py-0.5 rounded-md bg-[#31747d]/10 text-[#31747d] font-semibold text-[11px] truncate max-w-[140px]">
+                {labelMap.get(selectedArray[0]) || selectedArray[0]}
+              </span>
+              {selectedArray.length > 1 && (
+                <span className="text-[11px] font-bold text-[#31747d] shrink-0">
+                  +{selectedArray.length - 1}
+                </span>
+              )}
+            </div>
+          ) : (
+            <span className="font-medium text-gray-800 truncate block">
+              {labelMap.get(selectedArray[0]) || selectedArray[0]}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {selectedArray.length > 0 && !disabled && (
             <span
-              onClick={handleClear}
-              className="p-0.5 hover:bg-gray-100 rounded-full text-gray-400 hover:text-gray-600 cursor-pointer"
+              role="button"
+              tabIndex={0}
+              aria-label="Clear selection"
+              onClick={handleClearAll}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleClearAll(e);
+                }
+              }}
+              className="p-0.5 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
             >
-              <X size={14} />
+              <X size={12} />
             </span>
           )}
           <ChevronDown
-            size={18}
-            className={clsx('text-gray-400 transition-transform duration-200', isOpen && 'rotate-180 text-[#31747d]')}
+            size={14}
+            className={`text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`}
           />
         </div>
       </button>
 
-      {/* Dropdown Menu */}
-      {isOpen && (
-        <div className="absolute z-50 mt-1.5 w-full bg-white border border-gray-200 rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-100">
-          {/* Internal Search Bar */}
-          <div className="p-2.5 border-b border-gray-100 bg-gray-50/70">
+      {open && (
+        <div
+          role="listbox"
+          aria-multiselectable={multiple}
+          className="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-50 overflow-hidden"
+        >
+          {/* Search Input Inside Dropdown */}
+          <div className="p-2 border-b border-gray-100 bg-gray-50/60">
             <div className="relative">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 ref={searchInputRef}
                 type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setHighlightIdx(0);
+                }}
                 placeholder={searchPlaceholder}
-                className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-gray-200 rounded-lg text-[#31747d] placeholder-gray-400 focus:outline-none focus:border-[#31747d] focus:ring-1 focus:ring-[#31747d] font-sans"
+                className="w-full pl-7 pr-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs text-gray-800 focus:border-[#31747d] focus:outline-none"
               />
             </div>
+
+            {multiple && filteredOptions.length > 0 && !loading && (
+              <div className="flex items-center justify-between mt-1.5 px-0.5">
+                <button
+                  type="button"
+                  onClick={handleSelectAllFiltered}
+                  className="text-[11px] font-semibold text-[#31747d] hover:underline cursor-pointer"
+                >
+                  {allFilteredSelected ? 'Unselect All' : 'Select All'}
+                </button>
+                {selectedArray.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearAll}
+                    className="text-[11px] font-semibold text-gray-500 hover:text-red-500 cursor-pointer"
+                  >
+                    Clear ({selectedArray.length})
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Items List */}
-          <div className="max-h-56 overflow-y-auto p-1.5 space-y-0.5">
-            {filteredOptions.length === 0 ? (
-              <div className="px-4 py-3 text-sm text-gray-500 text-center font-sans">
-                No matching options
+          {/* Options List */}
+          <div className="max-h-48 overflow-y-auto p-1">
+            {loading ? (
+              <div className="py-4 flex items-center justify-center gap-1.5 text-xs text-gray-400">
+                <Loader2 size={13} className="animate-spin" />
+                <span>Loading...</span>
               </div>
+            ) : filteredOptions.length === 0 ? (
+              <p className="py-4 text-center text-xs text-gray-400 italic">{emptyText}</p>
             ) : (
               filteredOptions.map((opt, idx) => {
-                const optVal = typeof opt === 'string' ? opt : opt.value;
-                const optLabel = typeof opt === 'string' ? opt : opt.label;
-                const isSelected = optVal === value;
-
+                const isSelected = selectedSet.has(opt.value);
+                const isHighlighted = idx === highlightIdx;
                 return (
                   <button
-                    key={idx}
+                    key={opt.value}
                     type="button"
-                    onClick={() => handleSelect(opt)}
-                    className={clsx(
-                      'w-full px-3.5 py-2.5 rounded-lg text-sm font-sans flex items-center justify-between text-left transition-colors',
+                    role="option"
+                    aria-selected={isSelected}
+                    onMouseEnter={() => setHighlightIdx(idx)}
+                    onClick={() => handleToggleOption(opt.value)}
+                    className={`w-full px-2.5 py-1.5 rounded-lg text-xs text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-[#31747d]/10 text-[#31747d] font-semibold'
-                        : 'text-gray-700 hover:bg-gray-100 hover:text-[#31747d]'
-                    )}
+                        : isHighlighted
+                        ? 'bg-gray-100 text-gray-900'
+                        : 'text-gray-700 hover:bg-gray-50'
+                    }`}
                   >
-                    <span className="truncate">{optLabel}</span>
-                    {isSelected && <Check size={16} className="text-[#31747d] shrink-0 ml-2" />}
+                    <span className="truncate">{opt.label}</span>
+                    {isSelected && <Check size={13} className="text-[#31747d] shrink-0" />}
                   </button>
                 );
               })
@@ -149,8 +273,6 @@ const SearchableSelect = ({
           </div>
         </div>
       )}
-
-      {error && <p className="text-red-500 text-xs mt-1.5 font-sans">{error}</p>}
     </div>
   );
 };

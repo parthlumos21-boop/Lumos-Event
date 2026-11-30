@@ -512,7 +512,7 @@ export const AppointmentProfile = ({ portal = 'admin' }) => {
       {/* Tab Contents */}
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Column (7 cols): Appointment Information, Requirements & Remarks */}
+          {/* Left Column (7 cols): Appointment Information, Requirements & Remarks, Recent Activities */}
           <div className="lg:col-span-7 space-y-6">
             <AppointmentInfoCard
               appointment={appointment}
@@ -525,9 +525,15 @@ export const AppointmentProfile = ({ portal = 'admin' }) => {
               onSave={handleSaveInline}
               saving={saving}
             />
+
+            {/* Recent Activities Card */}
+            <AppointmentRecentActivitiesCard
+              activities={activities.length > 0 ? activities : (appointment.logactivity || [])}
+              onNavigateActivities={() => setActiveTab('activities')}
+            />
           </div>
 
-          {/* Right Column (5 cols): Schedule, Follow-ups, Recent Activities & System History */}
+          {/* Right Column (5 cols): Schedule, Follow-ups & System History */}
           <div className="lg:col-span-5 space-y-6">
             <AppointmentScheduleCard
               appointment={appointment}
@@ -597,12 +603,6 @@ export const AppointmentProfile = ({ portal = 'admin' }) => {
                 </div>
               )}
             </div>
-
-            {/* Recent Activities Card matching image */}
-            <AppointmentRecentActivitiesCard
-              activities={activities.length > 0 ? activities : (appointment.logactivity || [])}
-              onNavigateActivities={() => setActiveTab('activities')}
-            />
 
             {/* System History Card matching image with real audit tracking */}
             <div className="bg-white border border-gray-200/90 rounded-3xl p-6 shadow-xs font-sans">

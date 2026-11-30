@@ -4,7 +4,7 @@ import { Users, FileText, Calendar } from 'lucide-react';
 const QuickAccessCards = ({ onNavigateGuests, onNavigateForm, onNavigateAppointment }) => {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6 font-sans">
-      {/* Card 1 – Event Form */}
+      {/* Card 1 – Experience Form */}
       <div
         onClick={onNavigateForm}
         className="bg-white border border-gray-200 rounded-3xl p-6 md:p-8 shadow-xs hover:border-emerald-500/40 hover:shadow-md transition-all cursor-pointer flex flex-col items-center justify-center text-center group"
@@ -13,7 +13,7 @@ const QuickAccessCards = ({ onNavigateGuests, onNavigateForm, onNavigateAppointm
           <FileText size={26} />
         </div>
         <h3 className="text-sm md:text-base font-bold text-gray-900 group-hover:text-emerald-700 transition-colors truncate">
-          Event Form
+          Experience Form
         </h3>
       </div>
 

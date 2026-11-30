@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Calendar, Bell, AlertCircle, X, CheckCircle } from 'lucide-react';
+import TimePicker from '../../common/TimePicker';
 
 const REMINDER_OPTIONS = [
   { value: 5, label: '5 minutes before', unit: 'minutes' },
@@ -172,12 +173,10 @@ export const FollowUpModal = ({
               <label className="block text-xs font-semibold text-gray-700 mb-1.5">
                 Follow-up Time <span className="text-red-500">*</span>
               </label>
-              <input
-                type="time"
+              <TimePicker
                 required
                 value={time}
-                onChange={(e) => setTime(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono text-gray-800 focus:bg-white focus:border-[#007788] focus:outline-none transition-all"
+                onChange={setTime}
               />
             </div>
           </div>

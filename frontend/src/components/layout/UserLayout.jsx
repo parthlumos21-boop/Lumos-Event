@@ -40,7 +40,7 @@ const UserLayout = () => {
   const navItems = [
     { to: '/users/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/users/all', label: 'Guests', icon: Users, matchPrefix: '/users/guests' },
-    { to: '/users/form', label: 'Event Form', icon: FileText, matchPrefix: '/users/form' }
+    { to: '/users/form', label: 'Experience Form', icon: FileText, matchPrefix: '/users/form' }
   ];
 
   const handleLogout = async () => {

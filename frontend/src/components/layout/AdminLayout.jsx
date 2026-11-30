@@ -41,7 +41,7 @@ const AdminLayout = () => {
     { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/admin/guests', label: 'Guests', icon: Users, matchPrefix: '/admin/guests' },
     { to: '/admin/employees', label: 'Employees', icon: UserCheck, matchPrefix: '/admin/employees' },
-    { to: '/admin/form', label: 'Event Form', icon: FileText, matchPrefix: '/admin/form' }
+    { to: '/admin/form', label: 'Experience Form', icon: FileText, matchPrefix: '/admin/form' }
   ];
 
   const handleLogout = async () => {

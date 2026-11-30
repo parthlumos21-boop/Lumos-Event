@@ -3,6 +3,57 @@ import { Pencil } from 'lucide-react';
 import HeaderMetricCard from '../common/HeaderMetricCard';
 import { format12HourTime } from '../../utils/timeFormat';
 
+/**
+ * Reusable metadata strip for Created By, Last Updated By, Created On, and Last Updated.
+ * Renders a 2x2 grid on mobile/small tablets and spreads items edge-to-edge on laptop/desktop.
+ */
+const RecordMetadataStrip = ({ items, compact = false }) => (
+  <div
+    className={
+      compact
+        ? 'grid grid-cols-2 gap-2.5 sm:gap-3 text-xs'
+        : 'grid grid-cols-2 md:flex md:items-center md:justify-between gap-3 sm:gap-4 md:gap-6 text-xs'
+    }
+  >
+    {items.map((item) => (
+      <div key={item.label} className={`flex items-center ${compact ? 'gap-2' : 'gap-2.5'} min-w-0`}>
+        <div
+          className={`${compact ? 'w-7 h-7 text-[9px]' : 'w-8 h-8 text-[10px]'} rounded-full flex items-center justify-center shrink-0 ${item.avatarClass}`}
+        >
+          {item.iconClass ? (
+            <i className={`${item.iconClass} ${compact ? 'text-[11px]' : 'text-xs'}`} />
+          ) : (
+            <span className="font-bold">{item.initials}</span>
+          )}
+        </div>
+        <div className="min-w-0">
+          <span
+            className={`${
+              compact ? 'text-[9px] leading-none' : 'text-[10px]'
+            } text-gray-400 font-semibold block uppercase tracking-wider`}
+          >
+            {item.label}
+          </span>
+          {item.date ? (
+            <div className="mt-0.5 leading-tight font-mono">
+              <span className={`font-semibold text-gray-800 ${compact ? 'text-[10.5px]' : 'text-xs'} block truncate`}>
+                {item.date}
+              </span>
+              <span className={`${compact ? 'text-[9.5px]' : 'text-[10px]'} text-gray-500 block truncate`}>
+                {item.time}
+              </span>
+            </div>
+          ) : (
+            <span className={`font-bold text-gray-900 ${compact ? 'text-[11px]' : 'text-xs'} block truncate mt-0.5`}>
+              {item.value}
+            </span>
+          )}
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
 export const AppointmentProfileHeader = ({
   appointment,
   stats,
@@ -37,6 +88,35 @@ export const AppointmentProfileHeader = ({
 
   const updatedDate = updatedAt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   const updatedTime = format12HourTime(updatedAt);
+
+  const recordMetaItems = [
+    {
+      label: 'Created By',
+      value: createdName,
+      initials: createdInitials,
+      avatarClass: 'bg-[#1c454b] text-white shadow-2xs'
+    },
+    {
+      label: 'Last Updated By',
+      value: updatedName,
+      initials: updatedInitials,
+      avatarClass: 'bg-[#82c8cf] text-gray-800 shadow-2xs'
+    },
+    {
+      label: 'Created On',
+      date: createdDate,
+      time: createdTime,
+      iconClass: 'fa-solid fa-calendar-days',
+      avatarClass: 'bg-gray-50 text-[#007788] border border-gray-100'
+    },
+    {
+      label: 'Last Updated',
+      date: updatedDate,
+      time: updatedTime,
+      iconClass: 'fa-solid fa-clock-rotate-left',
+      avatarClass: 'bg-gray-50 text-[#007788] border border-gray-100'
+    }
+  ];
 
   const getStatusBadgeClass = (st) => {
     switch (st) {
@@ -172,57 +252,7 @@ export const AppointmentProfileHeader = ({
 
         {/* Mobile Integrated Compact Record Information */}
         <div className="border-t border-gray-100 pt-3.5 mt-3.5">
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 text-xs">
-            {/* Created By */}
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-full bg-[#1c454b] text-white flex items-center justify-center font-bold text-[9px] shrink-0 shadow-2xs">
-                {createdInitials}
-              </div>
-              <div className="min-w-0">
-                <span className="text-[9px] text-gray-400 font-semibold block uppercase tracking-wider leading-none">Created By</span>
-                <span className="font-bold text-gray-900 text-[11px] block truncate mt-0.5">{createdName}</span>
-              </div>
-            </div>
-
-            {/* Last Updated By */}
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-full bg-[#82c8cf] text-gray-800 flex items-center justify-center font-bold text-[9px] shrink-0 shadow-2xs">
-                {updatedInitials}
-              </div>
-              <div className="min-w-0">
-                <span className="text-[9px] text-gray-400 font-semibold block uppercase tracking-wider leading-none">Last Updated By</span>
-                <span className="font-bold text-gray-900 text-[11px] block truncate mt-0.5">{updatedName}</span>
-              </div>
-            </div>
-
-            {/* Created On (Date on row 1, Time on row 2) */}
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-full bg-gray-50 text-[#007788] flex items-center justify-center shrink-0 border border-gray-100">
-                <i className="fa-solid fa-calendar-days text-[11px]" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[9px] text-gray-400 font-semibold block uppercase tracking-wider leading-none">Created On</span>
-                <div className="mt-0.5 leading-tight font-mono">
-                  <span className="font-semibold text-gray-800 text-[10.5px] block truncate">{createdDate}</span>
-                  <span className="text-[9.5px] text-gray-500 block truncate">{createdTime}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Last Updated (Date on row 1, Time on row 2) */}
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-full bg-gray-50 text-[#007788] flex items-center justify-center shrink-0 border border-gray-100">
-                <i className="fa-solid fa-clock-rotate-left text-[11px]" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[9px] text-gray-400 font-semibold block uppercase tracking-wider leading-none">Last Updated</span>
-                <div className="mt-0.5 leading-tight font-mono">
-                  <span className="font-semibold text-gray-800 text-[10.5px] block truncate">{updatedDate}</span>
-                  <span className="text-[9.5px] text-gray-500 block truncate">{updatedTime}</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          <RecordMetadataStrip items={recordMetaItems} compact />
         </div>
       </div>
 
@@ -343,57 +373,7 @@ export const AppointmentProfileHeader = ({
 
         {/* Secondary Row: Integrated Compact Record Information */}
         <div className="border-t border-gray-100 pt-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-xs">
-            {/* Created By */}
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#1c454b] text-white flex items-center justify-center font-bold text-[10px] shrink-0 shadow-2xs">
-                {createdInitials}
-              </div>
-              <div className="min-w-0">
-                <span className="text-[10px] text-gray-400 font-semibold block uppercase tracking-wider">Created By</span>
-                <span className="font-bold text-gray-900 text-xs block truncate mt-0.5">{createdName}</span>
-              </div>
-            </div>
-
-            {/* Last Updated By */}
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#82c8cf] text-gray-800 flex items-center justify-center font-bold text-[10px] shrink-0 shadow-2xs">
-                {updatedInitials}
-              </div>
-              <div className="min-w-0">
-                <span className="text-[10px] text-gray-400 font-semibold block uppercase tracking-wider">Last Updated By</span>
-                <span className="font-bold text-gray-900 text-xs block truncate mt-0.5">{updatedName}</span>
-              </div>
-            </div>
-
-            {/* Created On (2 rows: Date on row 1, Time on row 2) */}
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-gray-50 text-[#007788] flex items-center justify-center shrink-0 border border-gray-100">
-                <i className="fa-solid fa-calendar-days text-xs" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[10px] text-gray-400 font-semibold block uppercase tracking-wider">Created On</span>
-                <div className="mt-0.5 leading-tight font-mono">
-                  <span className="font-semibold text-gray-800 text-xs block truncate">{createdDate}</span>
-                  <span className="text-[10px] text-gray-500 block truncate">{createdTime}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Last Updated (2 rows: Date on row 1, Time on row 2) */}
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-gray-50 text-[#007788] flex items-center justify-center shrink-0 border border-gray-100">
-                <i className="fa-solid fa-clock-rotate-left text-xs" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[10px] text-gray-400 font-semibold block uppercase tracking-wider">Last Updated</span>
-                <div className="mt-0.5 leading-tight font-mono">
-                  <span className="font-semibold text-gray-800 text-xs block truncate">{updatedDate}</span>
-                  <span className="text-[10px] text-gray-500 block truncate">{updatedTime}</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          <RecordMetadataStrip items={recordMetaItems} />
         </div>
       </div>
     </div>

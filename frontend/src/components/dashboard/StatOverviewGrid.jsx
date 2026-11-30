@@ -42,7 +42,7 @@ const StatOverviewGrid = ({
     },
     {
       title: 'New Registration',
-      value: 'Event Form',
+      value: 'Experience Form',
       description: 'Quick guest check-in.',
       icon: PlusCircle,
       color: 'text-emerald-600',
