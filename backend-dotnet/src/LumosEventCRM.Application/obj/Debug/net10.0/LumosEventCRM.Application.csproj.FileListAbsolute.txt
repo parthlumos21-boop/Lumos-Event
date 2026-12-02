@@ -1,0 +1,16 @@
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/bin/Debug/net10.0/LumosEventCRM.Application.deps.json
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/bin/Debug/net10.0/LumosEventCRM.Application.dll
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/bin/Debug/net10.0/LumosEventCRM.Application.pdb
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/bin/Debug/net10.0/LumosEventCRM.Domain.dll
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/bin/Debug/net10.0/LumosEventCRM.Domain.pdb
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/obj/Debug/net10.0/LumosEventCRM.Application.csproj.AssemblyReference.cache
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/obj/Debug/net10.0/LumosEventCRM.Application.GeneratedMSBuildEditorConfig.editorconfig
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/obj/Debug/net10.0/LumosEventCRM.Application.AssemblyInfoInputs.cache
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/obj/Debug/net10.0/LumosEventCRM.Application.AssemblyInfo.cs
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/obj/Debug/net10.0/LumosEventCRM.Application.csproj.CoreCompileInputs.cache
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/obj/Debug/net10.0/LumosEventCRM.Application.sourcelink.json
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/obj/Debug/net10.0/LumosEve.54556F09.Up2Date
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/obj/Debug/net10.0/LumosEventCRM.Application.dll
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/obj/Debug/net10.0/refint/LumosEventCRM.Application.dll
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/obj/Debug/net10.0/LumosEventCRM.Application.pdb
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Application/obj/Debug/net10.0/ref/LumosEventCRM.Application.dll

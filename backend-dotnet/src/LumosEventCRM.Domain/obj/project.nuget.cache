@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "dgSpecHash": "E6Eahyg/ZGk=",
+  "success": true,
+  "projectFilePath": "/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Domain/LumosEventCRM.Domain.csproj",
+  "expectedPackageFiles": [
+    "/home/lumos/.nuget/packages/mongodb.bson/3.14.1/mongodb.bson.3.14.1.nupkg.sha512"
+  ],
+  "logs": []
+}

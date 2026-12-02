@@ -1,0 +1,6 @@
+@LumosEventCRM.API_HostAddress = http://localhost:5163
+
+GET {{LumosEventCRM.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

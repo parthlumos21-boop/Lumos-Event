@@ -1,0 +1,13 @@
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Domain/bin/Debug/net10.0/LumosEventCRM.Domain.deps.json
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Domain/bin/Debug/net10.0/LumosEventCRM.Domain.dll
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Domain/bin/Debug/net10.0/LumosEventCRM.Domain.pdb
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Domain/obj/Debug/net10.0/LumosEventCRM.Domain.csproj.AssemblyReference.cache
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Domain/obj/Debug/net10.0/LumosEventCRM.Domain.GeneratedMSBuildEditorConfig.editorconfig
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Domain/obj/Debug/net10.0/LumosEventCRM.Domain.AssemblyInfoInputs.cache
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Domain/obj/Debug/net10.0/LumosEventCRM.Domain.AssemblyInfo.cs
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Domain/obj/Debug/net10.0/LumosEventCRM.Domain.csproj.CoreCompileInputs.cache
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Domain/obj/Debug/net10.0/LumosEventCRM.Domain.sourcelink.json
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Domain/obj/Debug/net10.0/LumosEventCRM.Domain.dll
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Domain/obj/Debug/net10.0/refint/LumosEventCRM.Domain.dll
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Domain/obj/Debug/net10.0/LumosEventCRM.Domain.pdb
+/home/lumos/Desktop/Swati-Projects/Lumos-Event/backend-dotnet/src/LumosEventCRM.Domain/obj/Debug/net10.0/ref/LumosEventCRM.Domain.dll

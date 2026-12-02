@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import QRCodeModal from '../common/QRCodeModal';
+import SalesCRMSidebar from '../../modules/crm/shared/components/SalesCRMSidebar';
 
 const UserLayout = () => {
   const { user, logout } = useAuth();
@@ -268,6 +269,14 @@ const UserLayout = () => {
               </div>
             )}
           </div>
+
+          {/* Expandable Sales CRM Section */}
+          <SalesCRMSidebar
+            basePath="/user/crm"
+            sidebarCollapsed={sidebarCollapsed}
+            onExpandSidebar={() => setSidebarCollapsed(false)}
+            onCloseMobileSidebar={() => setSidebarOpen(false)}
+          />
 
           {/* Permanent QR Code Action Button */}
           <button

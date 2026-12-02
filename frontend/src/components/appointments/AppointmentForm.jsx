@@ -349,6 +349,7 @@ export const AppointmentForm = ({ portalType = 'admin' }) => {
                       render={({ field }) => (
                         <SearchableSelect
                           label="Internal Reference"
+                          triggerClassName="px-4 py-3 bg-white border-gray-300 text-sm text-[#2f767f] focus:ring-2 focus:ring-[#2f767f]/20 focus:border-[#2f767f]"
                           options={userOptions}
                           value={field.value}
                           onChange={(val) => field.onChange(val)}

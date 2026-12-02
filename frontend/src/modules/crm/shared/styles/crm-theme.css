@@ -1,0 +1,23 @@
+/* Isolated Sales CRM utility styles matching Lumos Teal & clean enterprise cards */
+.crm-card {
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 1rem;
+}
+
+.crm-input {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  background-color: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  font-size: 0.75rem;
+  color: #1f2937;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.crm-input:focus {
+  outline: none;
+  background-color: #ffffff;
+  border-color: #31747d;
+}

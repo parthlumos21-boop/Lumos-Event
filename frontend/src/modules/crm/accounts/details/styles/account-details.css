@@ -1,0 +1,100 @@
+/* Scoped responsive layout for Account Details page */
+.account-details-page {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+.account-metadata-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* ROW 1: Contact & Address (50%) | Quick Actions + Activity & Updates (50%) */
+.account-row1-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.account-row1-right {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.account-contact-inner-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.account-quick-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* ROW 2: Customer Information | Project / Product Information */
+.account-customer-project-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+/* ROW 3: Additional Information (2 columns on desktop, 1 on mobile) */
+.account-additional-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+/* Laptop / Small Desktop: 1024px - 1279px */
+@media (max-width: 1279px) {
+  .account-metadata-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .account-quick-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Tablet: 768px - 1023px */
+@media (max-width: 1023px) {
+  .account-row1-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Mobile: Below 768px */
+@media (max-width: 767px) {
+  .account-metadata-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .account-contact-inner-grid,
+  .account-customer-project-grid,
+  .account-additional-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-quick-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Small Mobile: Below 420px */
+@media (max-width: 419px) {
+  .account-details-page {
+    font-size: 12px;
+  }
+
+  .account-metadata-grid,
+  .account-quick-actions-grid {
+    gap: 8px;
+  }
+}

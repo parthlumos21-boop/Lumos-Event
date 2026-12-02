@@ -32,7 +32,8 @@ const Table = ({
   type = 'guest',
   onUpdate,
   onDelete,
-  onRowDoubleClick
+  onRowDoubleClick,
+  headerRowClassName = ''
 }) => {
   // Column-wise search filters state
   const [columnFilters, setColumnFilters] = useState({});
@@ -942,21 +943,26 @@ const Table = ({
       <div className="hidden lg:block overflow-x-auto w-full">
         <table className="w-full text-left border-collapse min-w-[760px]">
           <thead>
-            <tr className="bg-gray-50/80 border-b border-gray-200/80 text-[11px] font-bold uppercase tracking-wider text-gray-500 select-none">
+            <tr
+              className={clsx(
+                'text-[11px] font-bold uppercase tracking-wider select-none',
+                headerRowClassName || 'bg-[#31747d] border-b border-[#31747d] text-white'
+              )}
+            >
               {/* Checkbox Header */}
               <th className="w-10 px-3.5 py-3 text-center">
                 <button
                   type="button"
                   onClick={handleSelectAll}
-                  className="text-gray-400 hover:text-[#31747d] cursor-pointer flex items-center justify-center mx-auto"
+                  className="text-white/80 hover:text-white cursor-pointer flex items-center justify-center mx-auto"
                   title={isAllCurrentSelected ? 'Deselect Page' : 'Select Page'}
                 >
                   {isAllCurrentSelected ? (
-                    <CheckSquare size={16} className="text-[#31747d]" />
+                    <CheckSquare size={16} className="text-white" />
                   ) : isSomeCurrentSelected ? (
-                    <MinusSquare size={16} className="text-[#31747d]" />
+                    <MinusSquare size={16} className="text-white" />
                   ) : (
-                    <Square size={16} className="text-gray-300 hover:text-gray-500" />
+                    <Square size={16} className="text-white/60 hover:text-white" />
                   )}
                 </button>
               </th>
@@ -971,7 +977,7 @@ const Table = ({
                     onClick={() => col.sortable !== false && handleSort(col.key)}
                     className={clsx(
                       'inline-flex items-center gap-1',
-                      col.sortable !== false && 'cursor-pointer hover:text-gray-800'
+                      col.sortable !== false && 'cursor-pointer hover:text-white/80'
                     )}
                   >
                     <span>{col.label}</span>
@@ -979,7 +985,7 @@ const Table = ({
                       <ArrowUpDown
                         size={11}
                         className={clsx(
-                          sortConfig.key === col.key ? 'text-[#31747d]' : 'text-gray-400'
+                          sortConfig.key === col.key ? 'text-white' : 'text-white/70'
                         )}
                       />
                     )}

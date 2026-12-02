@@ -6,6 +6,11 @@ import { ChevronDown, Search, X, Check, Loader2 } from 'lucide-react';
  * Options can be strings or `{ value, label }` objects.
  */
 export const SearchableSelect = ({
+  label = '',
+  required = false,
+  error = '',
+  labelClassName = '',
+  triggerClassName = '',
   options = [],
   value,
   onChange,
@@ -136,13 +141,27 @@ export const SearchableSelect = ({
 
   return (
     <div ref={containerRef} className={`relative ${className}`} onKeyDown={handleKeyDown}>
+      {label && (
+        <label
+          className={
+            labelClassName ||
+            'block text-sm font-medium mb-1.5 text-gray-700 font-sans'
+          }
+        >
+          {label} {required && <span className="text-red-500">*</span>}
+        </label>
+      )}
+
       <button
         type="button"
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => !disabled && setOpen((prev) => !prev)}
-        className="w-full min-h-[34px] px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 hover:bg-white focus:bg-white focus:border-[#31747d] focus:outline-none transition-colors flex items-center justify-between gap-1.5 cursor-pointer disabled:opacity-50"
+        className={`w-full rounded-xl border transition-colors flex items-center justify-between gap-1.5 cursor-pointer disabled:opacity-50 focus:outline-none ${
+          triggerClassName ||
+          'min-h-[34px] px-2.5 py-1.5 bg-gray-50 border-gray-200 text-xs text-gray-800 hover:bg-white focus:bg-white focus:border-[#31747d]'
+        } ${error ? 'border-red-500' : ''}`}
       >
         <div className="flex-1 min-w-0 text-left truncate">
           {selectedArray.length === 0 ? (
@@ -273,6 +292,8 @@ export const SearchableSelect = ({
           </div>
         </div>
       )}
+
+      {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
     </div>
   );
 };

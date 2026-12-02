@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LumosEventCRM.API/LumosEventCRM.API.csproj" />
+    <Project Path="src/LumosEventCRM.Application/LumosEventCRM.Application.csproj" />
+    <Project Path="src/LumosEventCRM.DataMigration/LumosEventCRM.DataMigration.csproj" />
+    <Project Path="src/LumosEventCRM.Domain/LumosEventCRM.Domain.csproj" />
+    <Project Path="src/LumosEventCRM.Infrastructure/LumosEventCRM.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LumosEventCRM.IntegrationTests/LumosEventCRM.IntegrationTests.csproj" />
+    <Project Path="tests/LumosEventCRM.UnitTests/LumosEventCRM.UnitTests.csproj" />
+  </Folder>
+</Solution>

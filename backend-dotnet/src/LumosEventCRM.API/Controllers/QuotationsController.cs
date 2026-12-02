@@ -1,0 +1,254 @@
+using LumosEventCRM.API.Security;
+using LumosEventCRM.Infrastructure.Persistence.PostgreSQL;
+using LumosEventCRM.Infrastructure.Services.Quotations;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace LumosEventCRM.API.Controllers;
+
+[ApiController]
+[Authorize]
+[Route("api/quotations")]
+public class QuotationsController : ControllerBase
+{
+    private readonly AppDbContext _db;
+    private readonly IQuotationContextService _contextService;
+    private readonly IQuotationService _quotationService;
+
+    public QuotationsController(
+        AppDbContext db,
+        IQuotationContextService contextService,
+        IQuotationService quotationService)
+    {
+        _db = db;
+        _contextService = contextService;
+        _quotationService = quotationService;
+    }
+
+    [HttpPost("context")]
+    public async Task<IActionResult> ResolveContext([FromBody] QuotationContextRequest req, CancellationToken ct)
+    {
+        var result = await _contextService.ResolveContextAsync(req, ct);
+        return Ok(new { success = true, data = result });
+    }
+
+    [HttpGet("{id}/revision-context")]
+    public async Task<IActionResult> GetRevisionContext(string id, CancellationToken ct)
+    {
+        if (!await CanAccessQuotationAsync(id, ct))
+            return Forbid();
+
+        var ctx = await _contextService.GetRevisionContextAsync(id, ct);
+        if (ctx is null)
+            return NotFound(new { success = false, message = "Quotation not found." });
+
+        return Ok(new { success = true, data = ctx });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> List(
+        [FromQuery] string? entityType,
+        [FromQuery] string? entityId,
+        CancellationToken ct)
+    {
+        var items = await _quotationService.ListAsync(entityType, entityId, ct);
+        return Ok(new { success = true, count = items.Count, items, data = items });
+    }
+
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetById(string id, CancellationToken ct)
+    {
+        if (!await CanAccessQuotationAsync(id, ct))
+            return Forbid();
+
+        var dto = await _quotationService.GetByIdAsync(id, ct);
+        if (dto is null)
+            return NotFound(new { success = false, message = "Quotation not found." });
+
+        return Ok(new { success = true, data = dto });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] SaveQuotationRequest req, CancellationToken ct)
+    {
+        var user = User.ToCurrentUser();
+        try
+        {
+            var dto = await _quotationService.CreateAsync(req, user.Id, user.Name, user.Email, ct);
+            return StatusCode(201, new { success = true, data = dto });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { success = false, message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { success = false, message = ex.Message });
+        }
+    }
+
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(string id, [FromBody] SaveQuotationRequest req, CancellationToken ct)
+    {
+        if (!await CanAccessQuotationAsync(id, ct))
+            return Forbid();
+
+        try
+        {
+            var dto = await _quotationService.UpdateAsync(id, req, ct);
+            return Ok(new { success = true, data = dto });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { success = false, message = "Quotation not found." });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { success = false, message = ex.Message });
+        }
+    }
+
+    [HttpGet("{id}/revisions")]
+    public async Task<IActionResult> GetRevisions(string id, CancellationToken ct)
+    {
+        if (!await CanAccessQuotationAsync(id, ct))
+            return Forbid();
+
+        var revisions = await _quotationService.GetRevisionsAsync(id, ct);
+        return Ok(new { success = true, count = revisions.Count, items = revisions, data = revisions });
+    }
+
+    [HttpPost("{id}/revisions")]
+    public async Task<IActionResult> CreateRevision(string id, [FromBody] CreateRevisionRequest req, CancellationToken ct)
+    {
+        if (!await CanAccessQuotationAsync(id, ct))
+            return Forbid();
+
+        var user = User.ToCurrentUser();
+        try
+        {
+            var dto = await _quotationService.CreateRevisionAsync(id, req, user.Id, user.Name, user.Email, ct);
+            return StatusCode(201, new { success = true, data = dto });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { success = false, message = "Quotation not found." });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { success = false, message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { success = false, message = ex.Message });
+        }
+    }
+
+    [HttpPost("{id}/revisions/{revisionId}/approve")]
+    public async Task<IActionResult> ApproveRevision(
+        string id,
+        string revisionId,
+        [FromBody] RevisionApprovalRequest? req,
+        CancellationToken ct)
+    {
+        if (!await CanAccessQuotationAsync(id, ct))
+            return Forbid();
+
+        var user = User.ToCurrentUser();
+        try
+        {
+            var dto = await _quotationService.ApproveRevisionAsync(id, revisionId, user.Id, user.Name, req?.Remarks, ct);
+            return Ok(new { success = true, data = dto });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { success = false, message = "Revision not found." });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { success = false, message = ex.Message });
+        }
+    }
+
+    [HttpPost("{id}/revisions/{revisionId}/reject")]
+    public async Task<IActionResult> RejectRevision(
+        string id,
+        string revisionId,
+        [FromBody] RevisionApprovalRequest? req,
+        CancellationToken ct)
+    {
+        if (!await CanAccessQuotationAsync(id, ct))
+            return Forbid();
+
+        var user = User.ToCurrentUser();
+        try
+        {
+            var dto = await _quotationService.RejectRevisionAsync(id, revisionId, user.Id, user.Name, req?.Remarks, ct);
+            return Ok(new { success = true, data = dto });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { success = false, message = "Revision not found." });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { success = false, message = ex.Message });
+        }
+    }
+
+    [HttpPatch("{id}/status")]
+    public async Task<IActionResult> UpdateStatus(string id, [FromBody] UpdateQuotationStatusRequest req, CancellationToken ct)
+    {
+        if (!await CanAccessQuotationAsync(id, ct))
+            return Forbid();
+
+        if (string.IsNullOrWhiteSpace(req.Status))
+            return BadRequest(new { success = false, message = "Status is required." });
+
+        try
+        {
+            var dto = await _quotationService.UpdateStatusAsync(id, req.Status, ct);
+            return Ok(new { success = true, data = dto });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { success = false, message = "Quotation not found." });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { success = false, message = ex.Message });
+        }
+    }
+
+    private async Task<bool> CanAccessQuotationAsync(string quotationId, CancellationToken ct)
+    {
+        var user = User.ToCurrentUser();
+        if (user.IsAdmin) return true;
+
+        var q = await _db.CrmQuotations.AsNoTracking()
+            .Where(x => x.Id == quotationId)
+            .Select(x => new { x.CreatedBy, x.QuotationContext, x.EntityId, x.CustomerId, x.DealId })
+            .FirstOrDefaultAsync(ct);
+
+        if (q is null) return true; // Let NotFound return 404
+        if (q.CreatedBy == user.Id) return true;
+
+        if (!string.IsNullOrWhiteSpace(q.DealId))
+        {
+            var ownsDeal = await _db.Deals.AsNoTracking()
+                .AnyAsync(d => d.Id == q.DealId && (d.OwnerUserId == user.Id || d.CreatedBy == user.Id), ct);
+            if (ownsDeal) return true;
+        }
+
+        var leadId = q.CustomerId ?? (q.QuotationContext == "account" ? q.EntityId : null);
+        if (!string.IsNullOrWhiteSpace(leadId))
+        {
+            var ownsLead = await _db.Leads.AsNoTracking()
+                .AnyAsync(l => l.Id == leadId && !l.IsDeleted && (l.OwnerUserId == user.Id || l.CreatedBy == user.Id), ct);
+            if (ownsLead) return true;
+        }
+
+        return false;
+    }
+}

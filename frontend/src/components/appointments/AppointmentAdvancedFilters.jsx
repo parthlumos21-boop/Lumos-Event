@@ -215,17 +215,15 @@ export const AppointmentAdvancedFilters = ({
   }, [data]);
 
   const toggleOption = (group, option) => {
-    setStagedFilters((prev) => {
-      const current = prev[group] || [];
-      const updatedList = current.includes(option)
-        ? current.filter((x) => x !== option)
-        : [...current, option];
-      const nextFilters = { ...prev, [group]: updatedList };
-      if (onLiveChange) {
-        onLiveChange(nextFilters);
-      }
-      return nextFilters;
-    });
+    const current = stagedFilters[group] || [];
+    const updatedList = current.includes(option)
+      ? current.filter((x) => x !== option)
+      : [...current, option];
+    const nextFilters = { ...stagedFilters, [group]: updatedList };
+    setStagedFilters(nextFilters);
+    if (onLiveChange) {
+      onLiveChange(nextFilters);
+    }
   };
 
   const handleClearAll = () => {

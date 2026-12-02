@@ -1,6 +1,6 @@
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import React, { Suspense, lazy } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 
 // Public & Landing Components
@@ -29,6 +29,31 @@ import ReusableEventForm from './components/form/ReusableEventForm';
 import AppointmentForm from './components/appointments/AppointmentForm';
 import AppointmentList from './components/appointments/AppointmentList';
 import AppointmentProfile from './components/appointments/AppointmentProfile';
+
+// Lazy-loaded Sales CRM Module (Isolated)
+const AccountCreate = lazy(() => import('./modules/crm/accounts/pages/AccountCreate'));
+const AccountList = lazy(() => import('./modules/crm/accounts/pages/AccountList'));
+const AccountDetails = lazy(() => import('./modules/crm/accounts/pages/AccountDetails'));
+const DealList = lazy(() => import('./modules/crm/deals/pages/DealList'));
+const DealDetails = lazy(() => import('./modules/crm/deals/pages/DealDetails'));
+const QuotationsPage = lazy(() => import('./features/quotations/pages/QuotationsPage'));
+const AccountRevisionHistoryPage = lazy(() => import('./features/quotations/pages/revisions/AccountRevisionHistoryPage'));
+const DealRevisionHistoryPage = lazy(() => import('./features/quotations/pages/revisions/DealRevisionHistoryPage'));
+
+const NonAdminSalesLayout = () => {
+  const { user } = useAuth();
+  const location = useLocation();
+  if (user?.role?.toLowerCase() === 'admin') {
+    return <Navigate to={`/admin${location.pathname}${location.search}`} replace />;
+  }
+  return <UserLayout />;
+};
+
+const CRMRouteFallback = (
+  <div className="py-16 text-center text-xs text-gray-500 font-sans">Loading Sales CRM...</div>
+);
+
+const withCRMSuspense = (node) => <Suspense fallback={CRMRouteFallback}>{node}</Suspense>;
 
 function App() {
   return (
@@ -63,6 +88,13 @@ function App() {
             <Route path="appointmentform" element={<AppointmentForm portalType="admin" />} />
             <Route path="appointments" element={<AppointmentList portal="admin" />} />
             <Route path="appointments/:id" element={<AppointmentProfile portal="admin" />} />
+            <Route path="crm/accounts/new" element={withCRMSuspense(<AccountCreate portal="admin" />)} />
+            <Route path="crm/accounts/my" element={withCRMSuspense(<AccountList portal="admin" onlyMine />)} />
+            <Route path="crm/accounts/search" element={withCRMSuspense(<AccountList portal="admin" />)} />
+            <Route path="crm/accounts/:id" element={withCRMSuspense(<AccountDetails portal="admin" />)} />
+            <Route path="crm/deals/my" element={withCRMSuspense(<DealList portal="admin" onlyMine />)} />
+            <Route path="crm/deals/search" element={withCRMSuspense(<DealList portal="admin" />)} />
+            <Route path="crm/deals/:id" element={withCRMSuspense(<DealDetails portal="admin" />)} />
           </Route>
 
           {/* User Routes: Accessible by authenticated users/employees/admin */}
@@ -83,6 +115,13 @@ function App() {
             <Route path="appointmentform" element={<AppointmentForm portalType="user" />} />
             <Route path="appointments" element={<AppointmentList portal="user" />} />
             <Route path="appointments/:id" element={<AppointmentProfile portal="user" />} />
+            <Route path="crm/accounts/new" element={withCRMSuspense(<AccountCreate portal="user" />)} />
+            <Route path="crm/accounts/my" element={withCRMSuspense(<AccountList portal="user" onlyMine />)} />
+            <Route path="crm/accounts/search" element={withCRMSuspense(<AccountList portal="user" />)} />
+            <Route path="crm/accounts/:id" element={withCRMSuspense(<AccountDetails portal="user" />)} />
+            <Route path="crm/deals/my" element={withCRMSuspense(<DealList portal="user" onlyMine />)} />
+            <Route path="crm/deals/search" element={withCRMSuspense(<DealList portal="user" />)} />
+            <Route path="crm/deals/:id" element={withCRMSuspense(<DealDetails portal="user" />)} />
           </Route>
 
           {/* User Portal Alternative Route */}
@@ -103,6 +142,53 @@ function App() {
             <Route path="appointmentform" element={<AppointmentForm portalType="user" />} />
             <Route path="appointments" element={<AppointmentList portal="user" />} />
             <Route path="appointments/:id" element={<AppointmentProfile portal="user" />} />
+            <Route path="crm/accounts/new" element={withCRMSuspense(<AccountCreate portal="user" />)} />
+            <Route path="crm/accounts/my" element={withCRMSuspense(<AccountList portal="user" onlyMine />)} />
+            <Route path="crm/accounts/search" element={withCRMSuspense(<AccountList portal="user" />)} />
+            <Route path="crm/accounts/:id" element={withCRMSuspense(<AccountDetails portal="user" />)} />
+            <Route path="crm/deals/my" element={withCRMSuspense(<DealList portal="user" onlyMine />)} />
+            <Route path="crm/deals/search" element={withCRMSuspense(<DealList portal="user" />)} />
+            <Route path="crm/deals/:id" element={withCRMSuspense(<DealDetails portal="user" />)} />
+          </Route>
+
+          {/* Admin Sales Quotations & Separate Revision History Routes */}
+          <Route
+            path="/admin/sales"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <AdminLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="quotations" element={withCRMSuspense(<QuotationsPage />)} />
+            <Route
+              path="quotations/account/:quotationId/revisions"
+              element={withCRMSuspense(<AccountRevisionHistoryPage />)}
+            />
+            <Route
+              path="quotations/deal/:quotationId/revisions"
+              element={withCRMSuspense(<DealRevisionHistoryPage />)}
+            />
+          </Route>
+
+          {/* Non-Admin Sales Quotations & Separate Revision History Routes */}
+          <Route
+            path="/sales"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'employee', 'user']}>
+                <NonAdminSalesLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="quotations" element={withCRMSuspense(<QuotationsPage />)} />
+            <Route
+              path="quotations/account/:quotationId/revisions"
+              element={withCRMSuspense(<AccountRevisionHistoryPage />)}
+            />
+            <Route
+              path="quotations/deal/:quotationId/revisions"
+              element={withCRMSuspense(<DealRevisionHistoryPage />)}
+            />
           </Route>
 
           {/* Catch-all */}

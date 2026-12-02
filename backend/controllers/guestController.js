@@ -899,81 +899,346 @@ exports.updateStaffRating = async (req, res) => {
   }
 };
 
+const escapeRegex = (val) => String(val).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Shared role-based scope filter for Guest queries.
+ */
+function getRoleScopeCondition(req) {
+  if (req.user && req.user.role === 'employee') {
+    const userObjId = mongoose.Types.ObjectId.isValid(req.user.id)
+      ? new mongoose.Types.ObjectId(req.user.id)
+      : req.user.id;
+    return {
+      $or: [
+        { 'createdBy.userId': userObjId },
+        { 'createdBy.email': req.user.email }
+      ]
+    };
+  }
+  return null;
+}
+
+/**
+ * Shared filter builder for Guest export endpoints with role-based access control.
+ */
+function buildGuestExportFilter(req, params = {}) {
+  const {
+    from,
+    to,
+    eventDateFrom,
+    eventDateTo,
+    eventType,
+    relationship,
+    interests,
+    rating,
+    staffRating,
+    followUpRequired,
+    preferredMethod,
+    addedBy,
+    guestName,
+    company,
+    phone
+  } = params;
+
+  const andConditions = [];
+  const roleScope = getRoleScopeCondition(req);
+  if (roleScope) andConditions.push(roleScope);
+
+  // Legacy createdAt date range (for GET /export?from=&to=)
+  if (from || to) {
+    const createdRange = {};
+    if (from) {
+      const fromDate = new Date(from);
+      if (!isNaN(fromDate.getTime())) {
+        fromDate.setHours(0, 0, 0, 0);
+        createdRange.$gte = fromDate;
+      }
+    }
+    if (to) {
+      const toDate = new Date(to);
+      if (!isNaN(toDate.getTime())) {
+        toDate.setHours(23, 59, 59, 999);
+        createdRange.$lte = toDate;
+      }
+    }
+    if (Object.keys(createdRange).length > 0) {
+      andConditions.push({ createdAt: createdRange });
+    }
+  }
+
+  // Event Date range (event.eventDate)
+  if (eventDateFrom || eventDateTo) {
+    const eventRange = {};
+    if (eventDateFrom) {
+      const fromDate = new Date(eventDateFrom);
+      if (!isNaN(fromDate.getTime())) {
+        fromDate.setHours(0, 0, 0, 0);
+        eventRange.$gte = fromDate;
+      }
+    }
+    if (eventDateTo) {
+      const toDate = new Date(eventDateTo);
+      if (!isNaN(toDate.getTime())) {
+        toDate.setHours(23, 59, 59, 999);
+        eventRange.$lte = toDate;
+      }
+    }
+    if (Object.keys(eventRange).length > 0) {
+      andConditions.push({ 'event.eventDate': eventRange });
+    }
+  }
+
+  if (eventType && String(eventType).trim()) {
+    andConditions.push({ 'event.type': String(eventType).trim() });
+  }
+
+  if (relationship && String(relationship).trim()) {
+    andConditions.push({ relationship: String(relationship).trim() });
+  }
+
+  if (Array.isArray(interests) && interests.length > 0) {
+    const cleanInterests = interests.map((i) => String(i).trim()).filter(Boolean);
+    if (cleanInterests.length > 0) {
+      andConditions.push({ interests: { $in: cleanInterests } });
+    }
+  } else if (typeof interests === 'string' && interests.trim()) {
+    andConditions.push({ interests: interests.trim() });
+  }
+
+  if (rating !== undefined && rating !== null && String(rating).trim() !== '') {
+    const numRating = Number(rating);
+    if (!isNaN(numRating)) {
+      andConditions.push({ 'feedback.rating': numRating });
+    }
+  }
+
+  if (staffRating !== undefined && staffRating !== null && String(staffRating).trim() !== '') {
+    const numStaffRating = Number(staffRating);
+    if (!isNaN(numStaffRating)) {
+      andConditions.push({ 'feedback.staffRating': numStaffRating });
+    }
+  }
+
+  if (followUpRequired === 'true' || followUpRequired === true) {
+    andConditions.push({ 'followUp.required': true });
+  } else if (followUpRequired === 'false' || followUpRequired === false) {
+    andConditions.push({ 'followUp.required': false });
+  }
+
+  if (preferredMethod && String(preferredMethod).trim()) {
+    andConditions.push({ 'followUp.preferredMethod': String(preferredMethod).trim() });
+  }
+
+  if (addedBy && String(addedBy).trim()) {
+    andConditions.push({ 'createdBy.name': String(addedBy).trim() });
+  }
+
+  if (guestName && String(guestName).trim()) {
+    andConditions.push({
+      'guest.name': { $regex: escapeRegex(String(guestName).trim()), $options: 'i' }
+    });
+  }
+
+  if (company && String(company).trim()) {
+    andConditions.push({
+      'guest.company': { $regex: escapeRegex(String(company).trim()), $options: 'i' }
+    });
+  }
+
+  if (phone && String(phone).trim()) {
+    andConditions.push({
+      'guest.phone': { $regex: escapeRegex(String(phone).trim()), $options: 'i' }
+    });
+  }
+
+  if (andConditions.length === 0) return {};
+  if (andConditions.length === 1) return andConditions[0];
+  return { $and: andConditions };
+}
+
+// GET /api/guests/export/filter-options
+exports.getGuestExportFilterOptions = async (req, res) => {
+  try {
+    const scope = getRoleScopeCondition(req) || {};
+
+    const [
+      eventTypes,
+      relationships,
+      interests,
+      ratings,
+      staffRatings,
+      preferredMethods,
+      addedByNames
+    ] = await Promise.all([
+      Guest.distinct('event.type', scope),
+      Guest.distinct('relationship', scope),
+      Guest.distinct('interests', scope),
+      Guest.distinct('feedback.rating', scope),
+      Guest.distinct('feedback.staffRating', scope),
+      Guest.distinct('followUp.preferredMethod', scope),
+      Guest.distinct('createdBy.name', scope)
+    ]);
+
+    const cleanStrings = (arr) =>
+      arr
+        .map((v) => (v === null || v === undefined ? '' : String(v).trim()))
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b));
+
+    const cleanNumbers = (arr) =>
+      arr
+        .map((v) => Number(v))
+        .filter((n) => !isNaN(n) && n > 0)
+        .sort((a, b) => b - a);
+
+    return res.json({
+      success: true,
+      options: {
+        eventTypes: cleanStrings(eventTypes),
+        relationships: cleanStrings(relationships),
+        interests: cleanStrings(interests),
+        ratings: cleanNumbers(ratings),
+        staffRatings: cleanNumbers(staffRatings),
+        preferredMethods: cleanStrings(preferredMethods),
+        addedBy: cleanStrings(addedByNames)
+      }
+    });
+  } catch (error) {
+    logger.error('GUEST EXPORT FILTER OPTIONS ERROR', error.message, error);
+    return res.status(500).json({ success: false, message: 'Failed to load filter options.' });
+  }
+};
+
+function buildExportSummary(records, from, to, dateFormat = 'DD/MM/YYYY') {
+  const { formatDateValue } = require('../config/guestExportColumns');
+  const totalRecords = records.length;
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+  const todayRecords = records.filter((r) => {
+    const created = r.createdAt ? new Date(r.createdAt) : null;
+    return created && created >= startOfToday && created <= endOfToday;
+  }).length;
+
+  let dateRange = 'All Dates';
+  if (from && to) {
+    dateRange = `${formatDateValue(from, dateFormat)} – ${formatDateValue(to, dateFormat)}`;
+  } else if (from) {
+    dateRange = `From ${formatDateValue(from, dateFormat)}`;
+  } else if (to) {
+    dateRange = `Up to ${formatDateValue(to, dateFormat)}`;
+  }
+
+  return { totalRecords, todayRecords, dateRange };
+}
+
+// POST /api/guests/export/count
+exports.getGuestExportCount = async (req, res) => {
+  try {
+    const filters = req.body?.filters || req.body || {};
+    if (
+      filters.eventDateFrom &&
+      filters.eventDateTo &&
+      new Date(filters.eventDateFrom) > new Date(filters.eventDateTo)
+    ) {
+      return res.status(400).json({ success: false, message: 'Event Date From cannot be after Event Date To.' });
+    }
+
+    const mongoFilter = buildGuestExportFilter(req, filters);
+    const count = await Guest.countDocuments(mongoFilter);
+
+    return res.json({ success: true, count });
+  } catch (error) {
+    logger.error('GUEST EXPORT COUNT ERROR', error.message, error);
+    return res.status(500).json({ success: false, message: 'Failed to count matching guest records.' });
+  }
+};
+
+// POST /api/guests/export/generate
+exports.generateCustomGuestExport = async (req, res) => {
+  try {
+    const {
+      filters = {},
+      columns = [],
+      format = 'xlsx',
+      options = {}
+    } = req.body || {};
+
+    if (
+      filters.eventDateFrom &&
+      filters.eventDateTo &&
+      new Date(filters.eventDateFrom) > new Date(filters.eventDateTo)
+    ) {
+      return res.status(400).json({ success: false, message: 'Event Date From cannot be after Event Date To.' });
+    }
+
+    const { resolveExportColumns, buildMongoProjection } = require('../config/guestExportColumns');
+    const selectedColumns = resolveExportColumns(columns);
+    if (selectedColumns.length === 0) {
+      return res.status(400).json({ success: false, message: 'Please select at least one valid column to export.' });
+    }
+
+    const mongoFilter = buildGuestExportFilter(req, filters);
+    const projection = buildMongoProjection(selectedColumns);
+
+    const records = await Guest.find(mongoFilter)
+      .select(projection)
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const dateFormat = options.dateFormat || 'DD/MM/YYYY';
+    const summary = buildExportSummary(
+      records,
+      filters.eventDateFrom || filters.from,
+      filters.eventDateTo || filters.to,
+      dateFormat
+    );
+    const timeStampStr = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    const safeFilePrefix = String(options.reportName || 'Lumos_Guest_Report')
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'Lumos_Guest_Report';
+
+    if (String(format).toLowerCase() === 'pdf') {
+      const { generateGuestPDF } = require('../services/guestExportService');
+      const pdfBuffer = await generateGuestPDF({ records, summary, selectedColumns, options });
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeFilePrefix}_${timeStampStr}.pdf"`);
+      return res.send(pdfBuffer);
+    }
+
+    const { generateGuestExcel } = require('../services/guestExportService');
+    const excelBuffer = await generateGuestExcel({ records, summary, selectedColumns, options });
+
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFilePrefix}_${timeStampStr}.xlsx"`);
+    return res.send(excelBuffer);
+  } catch (error) {
+    logger.error('CUSTOM GUEST EXPORT ERROR', error.message, error);
+    return res.status(500).json({ success: false, message: 'Failed to generate guest export.', error: error.message });
+  }
+};
+
 // GET /api/guests/export
 // Export guest records to Excel (.xlsx) or PDF (.pdf) with role-based security
 exports.exportGuests = async (req, res) => {
   try {
     const { format = 'xlsx', from, to } = req.query;
-
-    let filter = {};
-
-    // Role-based security check:
-    // Employees can only export records created by their own account
-    // Admins can export all guest records
-    if (req.user && req.user.role === 'employee') {
-      const userObjId = mongoose.Types.ObjectId.isValid(req.user.id)
-        ? new mongoose.Types.ObjectId(req.user.id)
-        : req.user.id;
-      filter = {
-        $or: [
-          { 'createdBy.userId': userObjId },
-          { 'createdBy.email': req.user.email }
-        ]
-      };
-    }
-
-    // Apply date range filters
-    if (from || to) {
-      filter.createdAt = {};
-      if (from) {
-        const fromDate = new Date(from);
-        fromDate.setHours(0, 0, 0, 0);
-        filter.createdAt.$gte = fromDate;
-      }
-      if (to) {
-        const toDate = new Date(to);
-        toDate.setHours(23, 59, 59, 999);
-        filter.createdAt.$lte = toDate;
-      }
-    }
+    const filter = buildGuestExportFilter(req, { from, to });
 
     // Fetch records from lumos_event collection
     const records = await Guest.find(filter)
       .sort({ createdAt: -1 })
       .lean();
 
-    // Calculate dynamic summary metrics
-    const totalRecords = records.length;
-
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
-
-    const todayRecords = records.filter((r) => {
-      const created = r.createdAt ? new Date(r.createdAt) : null;
-      return created && created >= startOfToday && created <= endOfToday;
-    }).length;
-
-    const formatDateStr = (dStr) => {
-      if (!dStr) return '';
-      const d = new Date(dStr);
-      return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
-    };
-
-    let dateRange = 'All Dates';
-    if (from && to) {
-      dateRange = `${formatDateStr(from)} – ${formatDateStr(to)}`;
-    } else if (from) {
-      dateRange = `From ${formatDateStr(from)}`;
-    } else if (to) {
-      dateRange = `Up to ${formatDateStr(to)}`;
-    }
-
-    const summary = {
-      totalRecords,
-      todayRecords,
-      dateRange
-    };
+    const summary = buildExportSummary(records, from, to);
 
     const timeStampStr = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
 
