@@ -26,9 +26,16 @@ public class AppDbContext : DbContext
     public DbSet<PgQuotationRevision> QuotationRevisions => Set<PgQuotationRevision>();
     public DbSet<PgQuotationRevisionAmount> QuotationRevisionAmounts => Set<PgQuotationRevisionAmount>();
     public DbSet<PgQuotationLineItem> QuotationLineItems => Set<PgQuotationLineItem>();
+    public DbSet<PgQuotationAttachment> QuotationAttachments => Set<PgQuotationAttachment>();
     public DbSet<PgRevisionApproval> RevisionApprovals => Set<PgRevisionApproval>();
     public DbSet<PgQuotationOwnershipHistory> QuotationOwnershipHistories => Set<PgQuotationOwnershipHistory>();
     public DbSet<PgCrmReminder> CrmReminders => Set<PgCrmReminder>();
+    public DbSet<PgRemark> Remarks => Set<PgRemark>();
+    public DbSet<PgRemarkReminder> RemarkReminders => Set<PgRemarkReminder>();
+    public DbSet<PgAccountOwnershipHistory> AccountOwnershipHistories => Set<PgAccountOwnershipHistory>();
+    public DbSet<PgDealOwnershipHistory> DealOwnershipHistories => Set<PgDealOwnershipHistory>();
+    public DbSet<PgDealStatusHistory> DealStatusHistories => Set<PgDealStatusHistory>();
+    public DbSet<PgAccountStatusHistory> AccountStatusHistories => Set<PgAccountStatusHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

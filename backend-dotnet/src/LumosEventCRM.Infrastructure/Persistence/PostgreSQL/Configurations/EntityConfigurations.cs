@@ -248,6 +248,8 @@ public class PgLeadAccountConfiguration : IEntityTypeConfiguration<PgLeadAccount
         b.Property(x => x.AccountOwner).HasColumnName("account_owner");
         b.Property(x => x.AccountOwnerEmail).HasColumnName("account_owner_email");
         b.Property(x => x.OwnerUserId).HasColumnName("owner_user_id").HasMaxLength(64);
+        b.Property(x => x.OwnerCode).HasColumnName("owner_code");
+        b.Property(x => x.ReassignedAt).HasColumnName("reassigned_at");
         b.Property(x => x.AccountCategory).HasColumnName("account_category");
         b.Property(x => x.AccountSource).HasColumnName("account_source");
         b.Property(x => x.IndustryType).HasColumnName("industry_type");
@@ -286,6 +288,10 @@ public class PgLeadAccountConfiguration : IEntityTypeConfiguration<PgLeadAccount
         b.Property(x => x.SecondaryPhone).HasColumnName("secondary_phone");
         b.Property(x => x.ContactsJson).HasColumnName("contacts").HasColumnType("jsonb").IsRequired();
         b.Property(x => x.Status).HasColumnName("status").HasMaxLength(64);
+        b.Property(x => x.ReasonForLost).HasColumnName("reason_for_lost").HasMaxLength(128);
+        b.Property(x => x.LostDate).HasColumnName("lost_date");
+        b.Property(x => x.WonDate).HasColumnName("won_date");
+        b.Property(x => x.StatusDate).HasColumnName("status_date");
         b.Property(x => x.CustomerPriority).HasColumnName("customer_priority").HasMaxLength(32);
         b.Property(x => x.FormType).HasColumnName("form_type").HasMaxLength(32);
         b.Property(x => x.IsDeleted).HasColumnName("is_deleted");
@@ -303,6 +309,7 @@ public class PgLeadAccountConfiguration : IEntityTypeConfiguration<PgLeadAccount
         b.HasIndex(x => new { x.OwnerUserId, x.IsDeleted, x.CreatedAt }).HasDatabaseName("idx_leads_owner_deleted");
         b.HasIndex(x => x.AccountNo).HasDatabaseName("idx_leads_account_no");
         b.HasIndex(x => x.Status).HasDatabaseName("idx_leads_status");
+        b.HasIndex(x => new { x.OwnerCode, x.Status }).HasDatabaseName("idx_leads_owner_code_status");
     }
 }
 
@@ -328,6 +335,11 @@ public class PgDealConfiguration : IEntityTypeConfiguration<PgDeal>
         b.Property(x => x.DealOwner).HasColumnName("deal_owner");
         b.Property(x => x.DealOwnerEmail).HasColumnName("deal_owner_email");
         b.Property(x => x.OwnerUserId).HasColumnName("owner_user_id").HasMaxLength(64);
+        b.Property(x => x.OwnerCode).HasColumnName("owner_code");
+        b.Property(x => x.ReassignedAt).HasColumnName("reassigned_at");
+        b.Property(x => x.IsDeleted).HasColumnName("is_deleted");
+        b.Property(x => x.DeletedAt).HasColumnName("deleted_at");
+        b.Property(x => x.DeletedBy).HasColumnName("deleted_by").HasMaxLength(64);
         b.Property(x => x.DealDate).HasColumnName("deal_date");
         b.Property(x => x.ProjectName).HasColumnName("project_name");
         b.Property(x => x.DealType).HasColumnName("deal_type");
@@ -336,6 +348,10 @@ public class PgDealConfiguration : IEntityTypeConfiguration<PgDeal>
         b.Property(x => x.PoValue).HasColumnName("po_value");
         b.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(16);
         b.Property(x => x.Status).HasColumnName("status").HasMaxLength(64);
+        b.Property(x => x.ReasonForLost).HasColumnName("reason_for_lost").HasMaxLength(128);
+        b.Property(x => x.LostDate).HasColumnName("lost_date");
+        b.Property(x => x.WonDate).HasColumnName("won_date");
+        b.Property(x => x.StatusDate).HasColumnName("status_date");
         b.Property(x => x.Probability).HasColumnName("probability");
         b.Property(x => x.ExpectedClosureDate).HasColumnName("expected_closure_date");
         b.Property(x => x.ProductCategory).HasColumnName("product_category");
@@ -373,6 +389,8 @@ public class PgDealConfiguration : IEntityTypeConfiguration<PgDeal>
         b.HasIndex(x => new { x.AccountId, x.CreatedAt }).HasDatabaseName("idx_deals_account_created");
         b.HasIndex(x => x.Status).HasDatabaseName("idx_deals_status");
         b.HasIndex(x => x.PoConverted).HasDatabaseName("idx_deals_po_converted");
+        b.HasIndex(x => new { x.OwnerCode, x.Status }).HasDatabaseName("idx_deals_owner_code_status");
+        b.HasIndex(x => new { x.IsDeleted, x.CreatedAt }).HasDatabaseName("idx_deals_deleted_created");
     }
 }
 

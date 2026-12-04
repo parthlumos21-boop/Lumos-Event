@@ -12,6 +12,8 @@ public class PgLeadAccount
     public string? AccountOwner { get; set; }
     public string? AccountOwnerEmail { get; set; }
     public string? OwnerUserId { get; set; }
+    public long? OwnerCode { get; set; }
+    public DateTime? ReassignedAt { get; set; }
     public string? AccountCategory { get; set; }
     public string? AccountSource { get; set; }
     public string? IndustryType { get; set; }
@@ -50,6 +52,10 @@ public class PgLeadAccount
     public string? SecondaryPhone { get; set; }
     public string ContactsJson { get; set; } = "[]";
     public string Status { get; set; } = "new";
+    public string? ReasonForLost { get; set; }
+    public DateTime? LostDate { get; set; }
+    public DateTime? WonDate { get; set; }
+    public DateTime? StatusDate { get; set; }
     public string CustomerPriority { get; set; } = "Normal";
     public string FormType { get; set; } = "account";
     public bool IsDeleted { get; set; }
@@ -82,6 +88,11 @@ public class PgDeal
     public string? DealOwner { get; set; }
     public string? DealOwnerEmail { get; set; }
     public string? OwnerUserId { get; set; }
+    public long? OwnerCode { get; set; }
+    public DateTime? ReassignedAt { get; set; }
+    public bool IsDeleted { get; set; }
+    public DateTime? DeletedAt { get; set; }
+    public string? DeletedBy { get; set; }
     public DateTime? DealDate { get; set; }
     public string? ProjectName { get; set; }
     public string? DealType { get; set; }
@@ -90,6 +101,10 @@ public class PgDeal
     public double PoValue { get; set; }
     public string Currency { get; set; } = "INR";
     public string Status { get; set; } = "new";
+    public string? ReasonForLost { get; set; }
+    public DateTime? LostDate { get; set; }
+    public DateTime? WonDate { get; set; }
+    public DateTime? StatusDate { get; set; }
     public double Probability { get; set; } = 10;
     public DateTime? ExpectedClosureDate { get; set; }
     public string? ProductCategory { get; set; }

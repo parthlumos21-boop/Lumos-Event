@@ -1,8 +1,10 @@
 using System.Text.Json;
 using LumosEventCRM.API.Security;
+using LumosEventCRM.Application.DTOs.Crm;
 using LumosEventCRM.Domain.Entities;
 using LumosEventCRM.Infrastructure.Persistence.PostgreSQL;
 using LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities;
+using LumosEventCRM.Infrastructure.Services.Crm;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -17,10 +19,17 @@ public class CrmAccountsController : ControllerBase
 {
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
     private readonly AppDbContext _db;
+    private readonly IAccountReassignmentService _reassignmentService;
+    private readonly IAccountStatusService _statusService;
 
-    public CrmAccountsController(AppDbContext db)
+    public CrmAccountsController(
+        AppDbContext db,
+        IAccountReassignmentService reassignmentService,
+        IAccountStatusService statusService)
     {
         _db = db;
+        _reassignmentService = reassignmentService;
+        _statusService = statusService;
     }
 
     [HttpGet("meta/options")]
@@ -51,11 +60,11 @@ public class CrmAccountsController : ControllerBase
         [FromQuery] string? priority,
         [FromQuery] string? category,
         [FromQuery] int page = 1,
-        [FromQuery] int limit = 50,
+        [FromQuery] int limit = 25,
         CancellationToken ct = default)
     {
         var user = User.ToCurrentUser();
-        return await QueryAccountsAsync(search, status, priority, category, ownerFilterUser: user.IsAdmin ? null : user, page, limit, ct);
+        return await QueryAccountsAsync(search, status, priority, category, ownerFilterUser: user is not null && !user.IsAdmin ? user : null, isSearchNonAdmin: false, page, limit, ct);
     }
 
     [HttpGet]
@@ -66,10 +75,12 @@ public class CrmAccountsController : ControllerBase
         [FromQuery] string? priority,
         [FromQuery] string? category,
         [FromQuery] int page = 1,
-        [FromQuery] int limit = 50,
+        [FromQuery] int limit = 25,
         CancellationToken ct = default)
     {
-        return await QueryAccountsAsync(search, status, priority, category, ownerFilterUser: null, page, limit, ct);
+        var user = User.ToCurrentUser();
+        var isSearchNonAdmin = user is not null && !user.IsAdmin;
+        return await QueryAccountsAsync(search, status, priority, category, ownerFilterUser: null, isSearchNonAdmin: isSearchNonAdmin, page, limit, ct);
     }
 
     [HttpGet("{id}")]
@@ -199,16 +210,31 @@ public class CrmAccountsController : ControllerBase
         SetIfPresent("address", v => entity.Address = v);
         SetIfPresent("remark", v => entity.Remark = v);
         SetIfPresent("projectName", v => entity.ProjectName = v);
+        SetIfPresent("projectType", v => entity.ProjectType = v);
         SetIfPresent("productCategory", v => entity.ProductCategory = v);
         SetIfPresent("consultantName", v => entity.ConsultantName = v);
         SetIfPresent("pmcName", v => entity.PmcName = v);
         SetIfPresent("gstin", v => entity.Gstin = v);
+        SetIfPresent("jobNo", v => entity.JobNo = v);
+        SetIfPresent("orderStatus", v => entity.OrderStatus = v);
+        SetIfPresent("quotationStatus", v => entity.QuotationStatus = v);
+        SetIfPresent("reasonForLost", v => entity.ReasonForLost = v);
+        SetIfPresent("customerRefNo", v => entity.CustomerRefNo = v);
+        SetIfPresent("inquiryRefNo", v => entity.InquiryRefNo = v);
+        SetIfPresent("description", v => entity.Description = v);
         SetIfPresent("contactPerson", v => entity.ContactPerson = v);
         SetIfPresent("designation", v => entity.Designation = v);
         SetIfPresent("contactEmail", v => entity.ContactEmail = v);
         SetIfPresent("contactMobile", v => entity.ContactMobile = v);
         SetIfPresent("secondaryPhone", v => entity.SecondaryPhone = v);
         SetIfPresent("customerPriority", v => entity.CustomerPriority = v);
+
+        var custRefDate = GetDateTime(body, "customerRefDate");
+        if (custRefDate.HasValue) entity.CustomerRefDate = custRefDate;
+        var inqRefDate = GetDateTime(body, "inquiryRefDate");
+        if (inqRefDate.HasValue) entity.InquiryRefDate = inqRefDate;
+        var expClosure = GetDateTime(body, "expectedClosureDate");
+        if (expClosure.HasValue) entity.ExpectedClosureDate = expClosure;
 
         var status = GetString(body, "status");
         if (status is not null) entity.Status = NormalizeStatus(status);
@@ -229,41 +255,98 @@ public class CrmAccountsController : ControllerBase
     }
 
     [HttpPatch("{id}/status")]
-    public async Task<IActionResult> UpdateAccountStatus(string id, [FromBody] JsonElement body, CancellationToken ct)
+    public async Task<IActionResult> UpdateAccountStatus(string id, [FromBody] InlineAccountStatusRequest req, CancellationToken ct)
     {
-        var status = GetString(body, "status");
-        if (string.IsNullOrWhiteSpace(status))
-            return BadRequest(new { success = false, message = "status is required." });
+        var current = User.ToCurrentUser();
+        if (current is null)
+            return Unauthorized(new { success = false, message = "Unauthorized." });
 
-        var entity = await _db.Leads.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, ct);
-        if (entity is null)
-            return NotFound(new { success = false, message = "Account not found." });
+        var actor = new ReassignmentActorContext(current.Id, current.Name, current.Email, current.Role, current.OwnerCode, false);
+        try
+        {
+            var updated = await _statusService.UpdateInlineStatusAsync(id, req, actor, ct);
+            return Ok(new { success = true, message = "Account status updated.", data = MapAccount(updated) });
+        }
+        catch (ReassignmentForbiddenException) { return Forbid(); }
+        catch (ReassignmentNotFoundException ex) { return NotFound(new { success = false, message = ex.Message }); }
+        catch (ReassignmentValidationException ex) { return BadRequest(new { success = false, message = ex.Message }); }
+    }
 
-        entity.Status = NormalizeStatus(status);
-        entity.UpdatedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync(ct);
+    [HttpPatch("{id}/change-status")]
+    public async Task<IActionResult> ChangeAccountStatus(string id, [FromBody] ChangeAccountStatusRequest req, CancellationToken ct)
+    {
+        var current = User.ToCurrentUser();
+        if (current is null)
+            return Unauthorized(new { success = false, message = "Unauthorized." });
 
-        return Ok(new { success = true, message = "Account status updated.", data = MapAccount(entity) });
+        var actor = new ReassignmentActorContext(current.Id, current.Name, current.Email, current.Role, current.OwnerCode, false);
+        try
+        {
+            var updated = await _statusService.ChangeStatusAsync(id, req, actor, ct);
+            return Ok(new { success = true, message = "Account status changed.", data = MapAccount(updated) });
+        }
+        catch (ReassignmentForbiddenException) { return Forbid(); }
+        catch (ReassignmentNotFoundException ex) { return NotFound(new { success = false, message = ex.Message }); }
+        catch (ReassignmentValidationException ex) { return BadRequest(new { success = false, message = ex.Message }); }
+    }
+
+    [HttpPatch("{id}/po-value")]
+    public async Task<IActionResult> UpdateAccountPoValue(string id, [FromBody] UpdateAccountPoValueRequest req, CancellationToken ct)
+    {
+        var current = User.ToCurrentUser();
+        if (current is null)
+            return Unauthorized(new { success = false, message = "Unauthorized." });
+
+        var actor = new ReassignmentActorContext(current.Id, current.Name, current.Email, current.Role, current.OwnerCode, false);
+        try
+        {
+            var updated = await _statusService.UpdatePoValueAsync(id, req, actor, ct);
+            return Ok(new { success = true, message = "PO Value saved.", data = MapAccount(updated) });
+        }
+        catch (ReassignmentForbiddenException) { return Forbid(); }
+        catch (ReassignmentNotFoundException ex) { return NotFound(new { success = false, message = ex.Message }); }
+        catch (ReassignmentValidationException ex) { return BadRequest(new { success = false, message = ex.Message }); }
     }
 
     [HttpPatch("{id}/reassign")]
-    public async Task<IActionResult> ReassignAccount(string id, [FromBody] JsonElement body, CancellationToken ct)
+    public async Task<IActionResult> ReassignAccount(string id, [FromBody] ReassignAccountRequest req, CancellationToken ct)
     {
-        var entity = await _db.Leads.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, ct);
-        if (entity is null)
-            return NotFound(new { success = false, message = "Account not found." });
+        var current = User.ToCurrentUser();
+        if (current is null)
+            return Unauthorized(new { success = false, message = "Unauthorized." });
 
-        var newOwner = GetString(body, "accountOwner") ?? GetString(body, "ownerName");
-        var newOwnerEmail = GetString(body, "accountOwnerEmail") ?? GetString(body, "ownerEmail");
-        var newOwnerId = GetString(body, "ownerUserId");
+        var hasPerm = User.Claims.Any(c => c.Type == "permission" && c.Value == "accounts.reassign");
+        var actor = new ReassignmentActorContext(current.Id, current.Name, current.Email, current.Role, current.OwnerCode, hasPerm);
 
-        if (newOwner is not null) entity.AccountOwner = newOwner;
-        if (newOwnerEmail is not null) entity.AccountOwnerEmail = newOwnerEmail;
-        if (!string.IsNullOrWhiteSpace(newOwnerId)) entity.OwnerUserId = newOwnerId.Trim();
-        entity.UpdatedAt = DateTime.UtcNow;
+        try
+        {
+            var updated = await _reassignmentService.ReassignAsync(id, req, actor, ct);
+            return Ok(new { success = true, message = "Account reassigned.", data = MapAccount(updated) });
+        }
+        catch (ReassignmentForbiddenException)
+        {
+            return Forbid();
+        }
+        catch (ReassignmentNotFoundException ex)
+        {
+            return NotFound(new { success = false, message = ex.Message });
+        }
+        catch (ReassignmentValidationException ex)
+        {
+            return BadRequest(new { success = false, message = ex.Message });
+        }
+    }
 
-        await _db.SaveChangesAsync(ct);
-        return Ok(new { success = true, message = "Account reassigned.", data = MapAccount(entity) });
+    [HttpGet("{id}/ownership-history")]
+    public async Task<IActionResult> GetAccountOwnershipHistory(string id, CancellationToken ct)
+    {
+        var items = await _db.AccountOwnershipHistories.AsNoTracking()
+            .Where(x => x.AccountId == id)
+            .OrderByDescending(x => x.ReassignedAt)
+            .Take(50)
+            .ToListAsync(ct);
+
+        return Ok(new { success = true, items, data = items });
     }
 
     [HttpDelete("{id}")]
@@ -351,10 +434,10 @@ public class CrmAccountsController : ControllerBase
 
     private async Task<IActionResult> QueryAccountsAsync(
         string? search, string? status, string? priority, string? category,
-        CurrentUserContext? ownerFilterUser, int page, int limit, CancellationToken ct)
+        CurrentUserContext? ownerFilterUser, bool isSearchNonAdmin, int page, int limit, CancellationToken ct)
     {
         page = Math.Max(1, page);
-        limit = Math.Clamp(limit, 1, 500);
+        limit = Math.Clamp(limit <= 0 ? 25 : limit, 1, 100);
 
         IQueryable<PgLeadAccount> q = _db.Leads.AsNoTracking().Where(x => !x.IsDeleted);
 
@@ -365,7 +448,8 @@ public class CrmAccountsController : ControllerBase
                 x.CreatedByEmail == ownerFilterUser.Email ||
                 x.AccountOwner == ownerFilterUser.Name ||
                 x.OwnerUserId == ownerFilterUser.Id ||
-                x.CreatedBy == ownerFilterUser.Id);
+                x.CreatedBy == ownerFilterUser.Id ||
+                (ownerFilterUser.OwnerCode > 0 && x.OwnerCode == ownerFilterUser.OwnerCode));
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -375,6 +459,7 @@ public class CrmAccountsController : ControllerBase
                 x.AccountName.ToLower().Contains(s) ||
                 (x.CustomerName != null && x.CustomerName.ToLower().Contains(s)) ||
                 (x.AccountNumber != null && x.AccountNumber.ToLower().Contains(s)) ||
+                (x.ProjectName != null && x.ProjectName.ToLower().Contains(s)) ||
                 (x.ContactPerson != null && x.ContactPerson.ToLower().Contains(s)) ||
                 (x.ContactMobile != null && x.ContactMobile.ToLower().Contains(s)) ||
                 (x.ContactEmail != null && x.ContactEmail.ToLower().Contains(s)));
@@ -399,8 +484,43 @@ public class CrmAccountsController : ControllerBase
             .Take(limit)
             .ToListAsync(ct);
 
+        var accountIds = items.Select(x => x.Id).ToList();
+        var latestQuotes = accountIds.Count == 0
+            ? new Dictionary<string, (string? QuotationNumber, string? QuotationOwnerName)>()
+            : (await _db.CrmQuotations.AsNoTracking()
+                .Where(qt => qt.EntityType == "account" && accountIds.Contains(qt.EntityId))
+                .OrderByDescending(qt => qt.CreatedAt)
+                .Select(qt => new { qt.EntityId, qt.QuotationNumber, qt.AccountOwner, qt.CreatedByName })
+                .ToListAsync(ct))
+                .GroupBy(qt => qt.EntityId)
+                .ToDictionary(g => g.Key, g => (QuotationNumber: (string?)g.First().QuotationNumber, QuotationOwnerName: (string?)(g.First().AccountOwner ?? g.First().CreatedByName)));
+
         var totalPages = (int)Math.Ceiling(total / (double)limit);
-        var mapped = items.Select(MapAccount).ToList();
+        var mapped = isSearchNonAdmin
+            ? items.Select(a =>
+            {
+                latestQuotes.TryGetValue(a.Id, out var qInfo);
+                return (object)new
+                {
+                    id = a.Id,
+                    _id = a.Id,
+                    accountNumber = a.AccountNumber ?? a.AccountNo?.ToString(),
+                    name = a.AccountName,
+                    accountName = a.AccountName,
+                    accountDate = a.AccountDate ?? a.CreatedAt,
+                    accountOwner = a.AccountOwner,
+                    ownerCode = a.OwnerCode,
+                    status = a.Status,
+                    projectName = a.ProjectName,
+                    quotationNumber = qInfo.QuotationNumber,
+                    quotationOwnerName = qInfo.QuotationOwnerName
+                };
+            }).ToList()
+            : items.Select(a =>
+            {
+                latestQuotes.TryGetValue(a.Id, out var qInfo);
+                return (object)MapAccountWithQuote(a, qInfo.QuotationNumber, qInfo.QuotationOwnerName);
+            }).ToList();
 
         return Ok(new
         {
@@ -414,6 +534,46 @@ public class CrmAccountsController : ControllerBase
             data = mapped
         });
     }
+
+    private static object MapAccountWithQuote(PgLeadAccount a, string? quotationNumber, string? quotationOwnerName) => new
+    {
+        _id = a.Id,
+        id = a.Id,
+        accountNo = a.AccountNo,
+        accountNumber = a.AccountNumber ?? a.AccountNo?.ToString(),
+        accountName = a.AccountName,
+        name = a.AccountName,
+        customerName = a.CustomerName,
+        verticalName = a.VerticalName,
+        accountOwner = a.AccountOwner,
+        accountOwnerEmail = a.AccountOwnerEmail,
+        ownerUserId = a.OwnerUserId,
+        ownerCode = a.OwnerCode,
+        reassignedAt = a.ReassignedAt,
+        accountCategory = a.AccountCategory,
+        accountSource = a.AccountSource,
+        industryType = a.IndustryType,
+        customerType = a.CustomerType,
+        state = a.State,
+        city = a.City,
+        pincode = a.Pincode,
+        address = a.Address,
+        remark = a.Remark,
+        accountDate = a.AccountDate,
+        projectName = a.ProjectName,
+        productCategory = a.ProductCategory,
+        dealValue = a.DealValue,
+        poValue = a.PoValue,
+        contactPerson = a.ContactPerson,
+        contactEmail = a.ContactEmail,
+        contactMobile = a.ContactMobile,
+        status = a.Status,
+        customerPriority = a.CustomerPriority,
+        quotationNumber,
+        quotationOwnerName,
+        createdAt = a.CreatedAt,
+        updatedAt = a.UpdatedAt
+    };
 
     public static object MapAccount(PgLeadAccount a) => new
     {
@@ -449,6 +609,9 @@ public class CrmAccountsController : ControllerBase
         expectedClosureDate = a.ExpectedClosureDate,
         probability = a.Probability,
         gstin = a.Gstin,
+        jobNo = a.JobNo,
+        orderStatus = a.OrderStatus,
+        quotationStatus = a.QuotationStatus,
         contactPerson = a.ContactPerson,
         designation = a.Designation,
         contactEmail = a.ContactEmail,
@@ -456,7 +619,10 @@ public class CrmAccountsController : ControllerBase
         secondaryPhone = a.SecondaryPhone,
         contacts = DeserializeContacts(a.ContactsJson),
         status = a.Status,
-        stage = a.Status,
+        reasonForLost = a.ReasonForLost,
+        lostDate = a.LostDate,
+        wonDate = a.WonDate,
+        statusDate = a.StatusDate,
         customerPriority = a.CustomerPriority,
         formType = a.FormType,
         createdByName = a.CreatedByName,

@@ -13,6 +13,10 @@ public class UserEntity
     [BsonElement("name")]
     public string Name { get; set; } = string.Empty;
 
+    [BsonElement("ownerCode")]
+    [BsonIgnoreIfDefault]
+    public long OwnerCode { get; set; }
+
     [BsonElement("role")]
     public string Role { get; set; } = "employee";
 

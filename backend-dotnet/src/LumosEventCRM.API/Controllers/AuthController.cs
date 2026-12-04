@@ -59,7 +59,8 @@ public class AuthController : ControllerBase
             Name = pgUser.Name,
             Email = pgUser.Email,
             Role = pgUser.Role,
-            Department = pgUser.Department
+            Department = pgUser.Department,
+            OwnerCode = pgUser.OwnerCode
         };
         var (accessToken, refreshToken) = _jwt.GenerateTokens(tokenUser);
 
@@ -85,7 +86,8 @@ public class AuthController : ControllerBase
                 name = pgUser.Name,
                 email = pgUser.Email,
                 role = pgUser.Role,
-                department = pgUser.Department
+                department = pgUser.Department,
+                ownerCode = pgUser.OwnerCode
             },
             accessToken,
             refreshToken
@@ -119,7 +121,8 @@ public class AuthController : ControllerBase
             Name = pgUser.Name,
             Email = pgUser.Email,
             Role = pgUser.Role,
-            Department = pgUser.Department
+            Department = pgUser.Department,
+            OwnerCode = pgUser.OwnerCode
         });
         return Ok(new { accessToken });
     }
@@ -166,6 +169,7 @@ public class AuthController : ControllerBase
                 email = user.Email,
                 role = user.Role,
                 department = user.Department,
+                ownerCode = user.OwnerCode,
                 createdAt = user.CreatedAt,
                 updatedAt = user.UpdatedAt
             }

@@ -85,3 +85,17 @@ public class PgQuotationLineItem
     public decimal TotalAmount { get; set; }
     public int LineOrder { get; set; }
 }
+
+public class PgQuotationAttachment
+{
+    public string Id { get; set; } = string.Empty;
+    public string QuotationId { get; set; } = string.Empty;
+    public string? RevisionId { get; set; }
+    public string FileName { get; set; } = string.Empty;
+    public string ContentType { get; set; } = "application/octet-stream";
+    public long FileSize { get; set; }
+    public string StoragePath { get; set; } = string.Empty;
+    public string? UploadedBy { get; set; }
+    public string? UploadedByName { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

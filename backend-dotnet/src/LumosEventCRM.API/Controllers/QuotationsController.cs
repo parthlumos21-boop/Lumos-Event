@@ -10,20 +10,28 @@ namespace LumosEventCRM.API.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/quotations")]
+[Route("api/v1/admin/quotations")]
+[Route("api/v1/user/quotations")]
 public class QuotationsController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly IQuotationContextService _contextService;
     private readonly IQuotationService _quotationService;
+    private readonly IQuotationAttachmentService _attachmentService;
+    private readonly IWebHostEnvironment _env;
 
     public QuotationsController(
         AppDbContext db,
         IQuotationContextService contextService,
-        IQuotationService quotationService)
+        IQuotationService quotationService,
+        IQuotationAttachmentService attachmentService,
+        IWebHostEnvironment env)
     {
         _db = db;
         _contextService = contextService;
         _quotationService = quotationService;
+        _attachmentService = attachmentService;
+        _env = env;
     }
 
     [HttpPost("context")]
@@ -218,6 +226,101 @@ public class QuotationsController : ControllerBase
         catch (InvalidOperationException ex)
         {
             return Conflict(new { success = false, message = ex.Message });
+        }
+    }
+
+    [HttpGet("{id}/revisions/{revisionId}")]
+    public async Task<IActionResult> GetRevisionSnapshot(string id, string revisionId, CancellationToken ct)
+    {
+        if (!await CanAccessQuotationAsync(id, ct))
+            return Forbid();
+
+        var rev = await _db.QuotationRevisions.AsNoTracking()
+            .FirstOrDefaultAsync(r => r.Id == revisionId || (r.QuotationId == revisionId && r.ParentQuotationId == id), ct);
+
+        var targetQuotationId = rev?.QuotationId ?? id;
+        var dto = await _quotationService.GetByIdAsync(targetQuotationId, ct);
+        if (dto is null)
+            return NotFound(new { success = false, message = "Revision snapshot not found." });
+
+        var attachments = await _attachmentService.ListAsync(targetQuotationId, rev?.Id, ct);
+        return Ok(new { success = true, data = new { quotation = dto, revision = rev, attachments } });
+    }
+
+    [HttpGet("{id}/attachments")]
+    public async Task<IActionResult> ListAttachments(string id, [FromQuery] string? revisionId, CancellationToken ct)
+    {
+        if (!await CanAccessQuotationAsync(id, ct))
+            return Forbid();
+
+        var items = await _attachmentService.ListAsync(id, revisionId, ct);
+        return Ok(new { success = true, items, data = items });
+    }
+
+    [HttpPost("{id}/attachments")]
+    [RequestSizeLimit(10 * 1024 * 1024)]
+    public async Task<IActionResult> UploadAttachment(
+        string id,
+        [FromForm] IFormFile file,
+        [FromForm] string? revisionId,
+        CancellationToken ct)
+    {
+        if (!await CanAccessQuotationAsync(id, ct))
+            return Forbid();
+
+        if (file is null || file.Length == 0)
+            return BadRequest(new { success = false, message = "A non-empty file is required." });
+
+        var user = User.ToCurrentUser();
+        if (user is null)
+            return Unauthorized(new { success = false, message = "Unauthorized." });
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var dto = await _attachmentService.UploadAsync(
+                id,
+                revisionId,
+                file.FileName,
+                file.ContentType,
+                file.Length,
+                stream,
+                _env.ContentRootPath,
+                user.Id,
+                user.Name,
+                ct);
+            return StatusCode(201, new { success = true, data = dto });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { success = false, message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { success = false, message = ex.Message });
+        }
+    }
+
+    [HttpDelete("{id}/attachments/{attachmentId}")]
+    public async Task<IActionResult> DeleteAttachment(string id, string attachmentId, CancellationToken ct)
+    {
+        if (!await CanAccessQuotationAsync(id, ct))
+            return Forbid();
+
+        var user = User.ToCurrentUser();
+        if (user is null)
+            return Unauthorized(new { success = false, message = "Unauthorized." });
+
+        try
+        {
+            var deleted = await _attachmentService.DeleteAsync(id, attachmentId, user.Id, user.IsAdmin, ct);
+            if (!deleted)
+                return NotFound(new { success = false, message = "Attachment not found." });
+            return Ok(new { success = true, message = "Attachment deleted." });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
         }
     }
 

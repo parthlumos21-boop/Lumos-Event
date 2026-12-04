@@ -135,19 +135,19 @@ public class CrmSharedController : ControllerBase
     [HttpGet("users/options")]
     public async Task<IActionResult> GetUserOptions(CancellationToken ct)
     {
-        var users = await _db.Users.AsNoTracking()
+        var items = await _db.Users.AsNoTracking()
             .OrderBy(x => x.Name)
+            .Select(u => new
+            {
+                _id = u.Id,
+                id = u.Id,
+                name = u.Name,
+                email = u.Email,
+                role = u.Role,
+                department = u.Department,
+                ownerCode = u.OwnerCode
+            })
             .ToListAsync(ct);
-
-        var items = users.Select(u => new
-        {
-            _id = u.Id,
-            id = u.Id,
-            name = u.Name,
-            email = u.Email,
-            role = u.Role,
-            department = u.Department
-        }).ToList();
 
         return Ok(new
         {
@@ -211,7 +211,8 @@ public class CrmSharedController : ControllerBase
             q = q.Where(x => x.Tab == tab);
 
         var items = await q.OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
-        return Ok(new { success = true, count = items.Count, data = items.Select(MapActivity).ToList() });
+        var mapped = items.Select(MapActivity).ToList();
+        return Ok(new { success = true, count = mapped.Count, items = mapped, data = mapped });
     }
 
     [HttpPost("activities")]

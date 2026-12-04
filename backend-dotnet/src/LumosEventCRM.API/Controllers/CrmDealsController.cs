@@ -1,8 +1,10 @@
 using System.Text.Json;
 using LumosEventCRM.API.Security;
+using LumosEventCRM.Application.DTOs.Crm;
 using LumosEventCRM.Domain.Entities;
 using LumosEventCRM.Infrastructure.Persistence.PostgreSQL;
 using LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities;
+using LumosEventCRM.Infrastructure.Services.Crm;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -17,10 +19,17 @@ public class CrmDealsController : ControllerBase
 {
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
     private readonly AppDbContext _db;
+    private readonly IDealReassignmentService _reassignmentService;
+    private readonly IDealStatusService _statusService;
 
-    public CrmDealsController(AppDbContext db)
+    public CrmDealsController(
+        AppDbContext db,
+        IDealReassignmentService reassignmentService,
+        IDealStatusService statusService)
     {
         _db = db;
+        _reassignmentService = reassignmentService;
+        _statusService = statusService;
     }
 
     [HttpGet("my")]
@@ -28,11 +37,11 @@ public class CrmDealsController : ControllerBase
         [FromQuery] string? search,
         [FromQuery] string? status,
         [FromQuery] int page = 1,
-        [FromQuery] int limit = 50,
+        [FromQuery] int limit = 25,
         CancellationToken ct = default)
     {
         var user = User.ToCurrentUser();
-        return await QueryDealsAsync(search, status, ownerFilterUser: user.IsAdmin ? null : user, page, limit, ct);
+        return await QueryDealsAsync(search, status, ownerFilterUser: user is not null && !user.IsAdmin ? user : null, isSearchNonAdmin: false, page, limit, ct);
     }
 
     [HttpGet]
@@ -41,16 +50,18 @@ public class CrmDealsController : ControllerBase
         [FromQuery] string? search,
         [FromQuery] string? status,
         [FromQuery] int page = 1,
-        [FromQuery] int limit = 50,
+        [FromQuery] int limit = 25,
         CancellationToken ct = default)
     {
-        return await QueryDealsAsync(search, status, ownerFilterUser: null, page, limit, ct);
+        var user = User.ToCurrentUser();
+        var isSearchNonAdmin = user is not null && !user.IsAdmin;
+        return await QueryDealsAsync(search, status, ownerFilterUser: null, isSearchNonAdmin: isSearchNonAdmin, page, limit, ct);
     }
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetDealById(string id, CancellationToken ct)
     {
-        var deal = await _db.Deals.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        var deal = await _db.Deals.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, ct);
         if (deal is null)
             return NotFound(new { success = false, message = "Deal not found." });
 
@@ -218,6 +229,7 @@ public class CrmDealsController : ControllerBase
         SetIfPresent("state", v => entity.State = v);
         SetIfPresent("gstin", v => entity.Gstin = v);
         SetIfPresent("jobNo", v => entity.JobNo = v);
+        SetIfPresent("customerRefNo", v => entity.CustomerRefNo = v);
         SetIfPresent("quotationStatus", v => entity.QuotationStatus = v);
         SetIfPresent("orderStatus", v => entity.OrderStatus = v);
         SetIfPresent("contactPerson", v => entity.ContactPerson = v);
@@ -225,6 +237,13 @@ public class CrmDealsController : ControllerBase
         SetIfPresent("contactEmail", v => entity.ContactEmail = v);
         SetIfPresent("contactMobile", v => entity.ContactMobile = v);
         SetIfPresent("secondaryPhone", v => entity.SecondaryPhone = v);
+
+        var custRefDate = GetDateTime(body, "customerRefDate");
+        if (custRefDate.HasValue) entity.CustomerRefDate = custRefDate;
+        var dealDate = GetDateTime(body, "dealDate");
+        if (dealDate.HasValue) entity.DealDate = dealDate;
+        var expClosure = GetDateTime(body, "expectedClosureDate");
+        if (expClosure.HasValue) entity.ExpectedClosureDate = expClosure;
 
         var status = GetString(body, "status");
         if (status is not null) entity.Status = NormalizeStatus(status);
@@ -247,41 +266,105 @@ public class CrmDealsController : ControllerBase
     }
 
     [HttpPatch("{id}/status")]
-    public async Task<IActionResult> UpdateDealStatus(string id, [FromBody] JsonElement body, CancellationToken ct)
+    public async Task<IActionResult> UpdateDealStatus(string id, [FromBody] InlineDealStatusRequest req, CancellationToken ct)
     {
-        var status = GetString(body, "status");
-        if (string.IsNullOrWhiteSpace(status))
-            return BadRequest(new { success = false, message = "status is required." });
+        var current = User.ToCurrentUser();
+        if (current is null)
+            return Unauthorized(new { success = false, message = "Unauthorized." });
 
-        var entity = await _db.Deals.FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (entity is null)
-            return NotFound(new { success = false, message = "Deal not found." });
+        var actor = new ReassignmentActorContext(current.Id, current.Name, current.Email, current.Role, current.OwnerCode, false);
+        try
+        {
+            var updated = await _statusService.UpdateInlineStatusAsync(id, req, actor, ct);
+            return Ok(new { success = true, message = "Deal status updated.", data = MapDeal(updated) });
+        }
+        catch (ReassignmentForbiddenException) { return Forbid(); }
+        catch (ReassignmentNotFoundException ex) { return NotFound(new { success = false, message = ex.Message }); }
+        catch (ReassignmentValidationException ex) { return BadRequest(new { success = false, message = ex.Message }); }
+    }
 
-        entity.Status = NormalizeStatus(status);
-        entity.UpdatedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync(ct);
+    [HttpPatch("{id}/change-status")]
+    public async Task<IActionResult> ChangeDealStatus(string id, [FromBody] ChangeDealStatusRequest req, CancellationToken ct)
+    {
+        var current = User.ToCurrentUser();
+        if (current is null)
+            return Unauthorized(new { success = false, message = "Unauthorized." });
 
-        return Ok(new { success = true, message = "Deal status updated.", data = MapDeal(entity) });
+        var actor = new ReassignmentActorContext(current.Id, current.Name, current.Email, current.Role, current.OwnerCode, false);
+        try
+        {
+            var updated = await _statusService.ChangeStatusAsync(id, req, actor, ct);
+            return Ok(new { success = true, message = "Deal status changed.", data = MapDeal(updated) });
+        }
+        catch (ReassignmentForbiddenException) { return Forbid(); }
+        catch (ReassignmentNotFoundException ex) { return NotFound(new { success = false, message = ex.Message }); }
+        catch (ReassignmentValidationException ex) { return BadRequest(new { success = false, message = ex.Message }); }
+    }
+
+    [HttpPatch("{id}/po-value")]
+    public async Task<IActionResult> UpdateDealPoValue(string id, [FromBody] UpdateDealPoValueRequest req, CancellationToken ct)
+    {
+        var current = User.ToCurrentUser();
+        if (current is null)
+            return Unauthorized(new { success = false, message = "Unauthorized." });
+
+        var actor = new ReassignmentActorContext(current.Id, current.Name, current.Email, current.Role, current.OwnerCode, false);
+        try
+        {
+            var updated = await _statusService.UpdatePoValueAsync(id, req, actor, ct);
+            return Ok(new { success = true, message = "PO Value saved.", data = MapDeal(updated) });
+        }
+        catch (ReassignmentForbiddenException) { return Forbid(); }
+        catch (ReassignmentNotFoundException ex) { return NotFound(new { success = false, message = ex.Message }); }
+        catch (ReassignmentValidationException ex) { return BadRequest(new { success = false, message = ex.Message }); }
     }
 
     [HttpPatch("{id}/reassign")]
-    public async Task<IActionResult> ReassignDeal(string id, [FromBody] JsonElement body, CancellationToken ct)
+    public async Task<IActionResult> ReassignDeal(string id, [FromBody] ReassignDealRequest req, CancellationToken ct)
     {
-        var entity = await _db.Deals.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var current = User.ToCurrentUser();
+        if (current is null)
+            return Unauthorized(new { success = false, message = "Unauthorized." });
+
+        var hasPerm = User.Claims.Any(c => c.Type == "permission" && c.Value == "deals.reassign");
+        var actor = new ReassignmentActorContext(current.Id, current.Name, current.Email, current.Role, current.OwnerCode, hasPerm);
+
+        try
+        {
+            var updated = await _reassignmentService.ReassignAsync(id, req, actor, ct);
+            return Ok(new { success = true, message = "Deal reassigned.", data = MapDeal(updated) });
+        }
+        catch (ReassignmentForbiddenException)
+        {
+            return Forbid();
+        }
+        catch (ReassignmentNotFoundException ex)
+        {
+            return NotFound(new { success = false, message = ex.Message });
+        }
+        catch (ReassignmentValidationException ex)
+        {
+            return BadRequest(new { success = false, message = ex.Message });
+        }
+    }
+
+    [HttpDelete("{id}")]
+    [Authorize(Roles = "admin")]
+    public async Task<IActionResult> DeleteDeal(string id, CancellationToken ct)
+    {
+        var current = User.ToCurrentUser();
+        var entity = await _db.Deals.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted, ct);
         if (entity is null)
             return NotFound(new { success = false, message = "Deal not found." });
 
-        var newOwner = GetString(body, "dealOwner") ?? GetString(body, "ownerName");
-        var newOwnerEmail = GetString(body, "dealOwnerEmail") ?? GetString(body, "ownerEmail");
-        var newOwnerId = GetString(body, "ownerUserId");
-
-        if (newOwner is not null) entity.DealOwner = newOwner;
-        if (newOwnerEmail is not null) entity.DealOwnerEmail = newOwnerEmail;
-        if (!string.IsNullOrWhiteSpace(newOwnerId)) entity.OwnerUserId = newOwnerId.Trim();
-        entity.UpdatedAt = DateTime.UtcNow;
+        var now = DateTime.UtcNow;
+        entity.IsDeleted = true;
+        entity.DeletedAt = now;
+        entity.DeletedBy = current?.Id;
+        entity.UpdatedAt = now;
 
         await _db.SaveChangesAsync(ct);
-        return Ok(new { success = true, message = "Deal reassigned.", data = MapDeal(entity) });
+        return Ok(new { success = true, message = "Deal deleted successfully." });
     }
 
     [HttpPatch("{id}/convert-to-po")]
@@ -316,12 +399,12 @@ public class CrmDealsController : ControllerBase
     }
 
     private async Task<IActionResult> QueryDealsAsync(
-        string? search, string? status, CurrentUserContext? ownerFilterUser, int page, int limit, CancellationToken ct)
+        string? search, string? status, CurrentUserContext? ownerFilterUser, bool isSearchNonAdmin, int page, int limit, CancellationToken ct)
     {
         page = Math.Max(1, page);
-        limit = Math.Clamp(limit, 1, 500);
+        limit = Math.Clamp(limit <= 0 ? 25 : limit, 1, 100);
 
-        IQueryable<PgDeal> q = _db.Deals.AsNoTracking();
+        IQueryable<PgDeal> q = _db.Deals.AsNoTracking().Where(x => !x.IsDeleted);
 
         if (ownerFilterUser is not null)
         {
@@ -330,7 +413,8 @@ public class CrmDealsController : ControllerBase
                 x.CreatedByEmail == ownerFilterUser.Email ||
                 x.DealOwner == ownerFilterUser.Name ||
                 x.OwnerUserId == ownerFilterUser.Id ||
-                x.CreatedBy == ownerFilterUser.Id);
+                x.CreatedBy == ownerFilterUser.Id ||
+                (ownerFilterUser.OwnerCode > 0 && x.OwnerCode == ownerFilterUser.OwnerCode));
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -339,6 +423,7 @@ public class CrmDealsController : ControllerBase
             q = q.Where(x =>
                 x.DealName.ToLower().Contains(s) ||
                 (x.DealNumber != null && x.DealNumber.ToLower().Contains(s)) ||
+                (x.ProjectName != null && x.ProjectName.ToLower().Contains(s)) ||
                 (x.LinkedAccountName != null && x.LinkedAccountName.ToLower().Contains(s)) ||
                 (x.CustomerName != null && x.CustomerName.ToLower().Contains(s)) ||
                 (x.ContactPerson != null && x.ContactPerson.ToLower().Contains(s)) ||
@@ -358,8 +443,72 @@ public class CrmDealsController : ControllerBase
             .Take(limit)
             .ToListAsync(ct);
 
+        var dealIds = items.Select(x => x.Id).ToList();
+        var accountIds = items
+            .Select(x => x.AccountId ?? x.SourceId)
+            .Where(aid => !string.IsNullOrWhiteSpace(aid))
+            .Distinct()
+            .ToList();
+
+        var accountNames = accountIds.Count == 0
+            ? new Dictionary<string, string>()
+            : await _db.Leads.AsNoTracking()
+                .Where(l => accountIds.Contains(l.Id))
+                .Select(l => new { l.Id, l.AccountName })
+                .ToDictionaryAsync(l => l.Id, l => l.AccountName, ct);
+
+        var latestQuotes = dealIds.Count == 0
+            ? new Dictionary<string, (string? QuotationNumber, string? QuotationOwnerName)>()
+            : (await _db.CrmQuotations.AsNoTracking()
+                .Where(qt => qt.EntityType == "deal" && (dealIds.Contains(qt.EntityId) || (qt.DealId != null && dealIds.Contains(qt.DealId))))
+                .OrderByDescending(qt => qt.Status == "Approved" || qt.QuotationStatus == "Approved")
+                .ThenByDescending(qt => qt.RevisionNo)
+                .ThenByDescending(qt => qt.CreatedAt)
+                .Select(qt => new { KeyId = qt.DealId ?? qt.EntityId, qt.QuotationNumber, qt.AccountOwner, qt.CreatedByName })
+                .ToListAsync(ct))
+                .GroupBy(qt => qt.KeyId)
+                .ToDictionary(g => g.Key, g => (QuotationNumber: (string?)g.First().QuotationNumber, QuotationOwnerName: (string?)(g.First().AccountOwner ?? g.First().CreatedByName)));
+
         var totalPages = (int)Math.Ceiling(total / (double)limit);
-        var mapped = items.Select(MapDeal).ToList();
+        var mapped = isSearchNonAdmin
+            ? items.Select(d =>
+            {
+                latestQuotes.TryGetValue(d.Id, out var qInfo);
+                var accKey = d.AccountId ?? d.SourceId;
+                var accName = (!string.IsNullOrWhiteSpace(accKey) && accountNames.TryGetValue(accKey, out var ln))
+                    ? ln
+                    : (d.LinkedAccountName ?? d.CustomerName);
+                return (object)new
+                {
+                    id = d.Id,
+                    _id = d.Id,
+                    dealNumber = d.DealNumber,
+                    accountName = accName,
+                    accountNumber = d.AccountNumber ?? d.LinkedAccountNumber,
+                    companyCustomerName = d.CustomerName ?? accName ?? d.DealName,
+                    projectName = d.ProjectName ?? d.DealName,
+                    dealDate = d.DealDate ?? d.CreatedAt,
+                    dealOwner = d.DealOwner,
+                    ownerCode = d.OwnerCode,
+                    dealType = d.DealType,
+                    status = d.Status,
+                    dealValue = d.DealValue,
+                    poValue = d.PoValue,
+                    jobNo = d.JobNo,
+                    quotationNumber = qInfo.QuotationNumber,
+                    quotationOwnerName = qInfo.QuotationOwnerName,
+                    reasonForLost = d.ReasonForLost
+                };
+            }).ToList()
+            : items.Select(d =>
+            {
+                latestQuotes.TryGetValue(d.Id, out var qInfo);
+                var accKey = d.AccountId ?? d.SourceId;
+                var accName = (!string.IsNullOrWhiteSpace(accKey) && accountNames.TryGetValue(accKey, out var ln))
+                    ? ln
+                    : (d.LinkedAccountName ?? d.CustomerName);
+                return (object)MapDealWithQuote(d, accName, qInfo.QuotationNumber, qInfo.QuotationOwnerName);
+            }).ToList();
 
         return Ok(new
         {
@@ -373,6 +522,47 @@ public class CrmDealsController : ControllerBase
             data = mapped
         });
     }
+
+    private static object MapDealWithQuote(PgDeal d, string? accountName, string? quotationNumber, string? quotationOwnerName) => new
+    {
+        _id = d.Id,
+        id = d.Id,
+        dealNumber = d.DealNumber,
+        dealName = d.DealName,
+        title = d.Title,
+        accountId = d.AccountId,
+        accountNumber = d.AccountNumber,
+        accountName,
+        linkedAccountName = d.LinkedAccountName,
+        linkedAccountNumber = d.LinkedAccountNumber,
+        customerName = d.CustomerName,
+        companyCustomerName = d.CustomerName ?? accountName ?? d.DealName,
+        dealOwner = d.DealOwner,
+        dealOwnerEmail = d.DealOwnerEmail,
+        ownerUserId = d.OwnerUserId,
+        ownerCode = d.OwnerCode,
+        reassignedAt = d.ReassignedAt,
+        dealDate = d.DealDate,
+        projectName = d.ProjectName,
+        dealType = d.DealType,
+        dealValue = d.DealValue,
+        poValue = d.PoValue,
+        jobNo = d.JobNo,
+        gstin = d.Gstin,
+        orderStatus = d.OrderStatus,
+        quotationStatus = d.QuotationStatus,
+        status = d.Status,
+        reasonForLost = d.ReasonForLost,
+        lostDate = d.LostDate,
+        wonDate = d.WonDate,
+        statusDate = d.StatusDate,
+        poConverted = d.PoConverted,
+        poNumber = d.PoNumber,
+        quotationNumber,
+        quotationOwnerName,
+        createdAt = d.CreatedAt,
+        updatedAt = d.UpdatedAt
+    };
 
     public static object MapDeal(PgDeal d) => new
     {
@@ -400,7 +590,10 @@ public class CrmDealsController : ControllerBase
         poValue = d.PoValue,
         currency = d.Currency,
         status = d.Status,
-        stage = d.Status,
+        reasonForLost = d.ReasonForLost,
+        lostDate = d.LostDate,
+        wonDate = d.WonDate,
+        statusDate = d.StatusDate,
         probability = d.Probability,
         expectedClosureDate = d.ExpectedClosureDate,
         productCategory = d.ProductCategory,

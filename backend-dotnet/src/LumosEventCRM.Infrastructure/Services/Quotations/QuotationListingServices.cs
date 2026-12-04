@@ -105,11 +105,23 @@ internal static class QuotationQueryShared
 
         IQueryable<PgCrmQuotation> query = db.CrmQuotations.AsNoTracking()
             .Where(x => x.QuotationContext == context)
-            .Where(x => !db.CrmQuotations.Any(newer =>
-                newer.QuotationContext == context &&
-                (newer.ParentQuotationId ?? newer.Id) == (x.ParentQuotationId ?? x.Id) &&
-                (newer.RevisionNo > x.RevisionNo ||
-                 (newer.RevisionNo == x.RevisionNo && newer.CreatedAt > x.CreatedAt))));
+            .Where(x =>
+                (x.Status == "Approved" || x.QuotationStatus == "Approved")
+                ? !db.CrmQuotations.Any(newer =>
+                    newer.QuotationContext == context &&
+                    (newer.ParentQuotationId ?? newer.Id) == (x.ParentQuotationId ?? x.Id) &&
+                    (newer.Status == "Approved" || newer.QuotationStatus == "Approved") &&
+                    (newer.RevisionNo > x.RevisionNo ||
+                     (newer.RevisionNo == x.RevisionNo && newer.CreatedAt > x.CreatedAt)))
+                : (!db.CrmQuotations.Any(approved =>
+                    approved.QuotationContext == context &&
+                    (approved.ParentQuotationId ?? approved.Id) == (x.ParentQuotationId ?? x.Id) &&
+                    (approved.Status == "Approved" || approved.QuotationStatus == "Approved")) &&
+                   !db.CrmQuotations.Any(newer =>
+                    newer.QuotationContext == context &&
+                    (newer.ParentQuotationId ?? newer.Id) == (x.ParentQuotationId ?? x.Id) &&
+                    (newer.RevisionNo > x.RevisionNo ||
+                     (newer.RevisionNo == x.RevisionNo && newer.CreatedAt > x.CreatedAt)))));
 
         if (!isAdmin)
         {
@@ -209,10 +221,15 @@ internal static class QuotationQueryShared
 
         var parentId = q.ParentQuotationId ?? q.Id;
 
-        var revisions = await db.QuotationRevisions.AsNoTracking()
+        var allRevisions = await db.QuotationRevisions.AsNoTracking()
             .Where(x => x.ParentQuotationId == parentId && x.QuotationContext == context)
             .OrderBy(x => x.RevisionNo)
             .ToListAsync(ct);
+
+        var approvedOnly = allRevisions
+            .Where(r => string.Equals(r.Status, "Approved", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var revisions = approvedOnly.Count > 0 ? approvedOnly : allRevisions;
 
         var amounts = (await db.QuotationRevisionAmounts.AsNoTracking()
             .Where(x => x.ParentQuotationId == parentId && x.QuotationContext == context)

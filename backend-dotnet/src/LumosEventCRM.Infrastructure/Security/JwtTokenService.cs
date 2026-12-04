@@ -35,7 +35,8 @@ public class JwtTokenService : IJwtTokenService
             new("email", user.Email),
             new("role", user.Role),
             new(ClaimTypes.Role, user.Role),
-            new("department", user.Department)
+            new("department", user.Department),
+            new("ownerCode", user.OwnerCode.ToString())
         };
 
         var accessTokenDescriptor = new JwtSecurityToken(

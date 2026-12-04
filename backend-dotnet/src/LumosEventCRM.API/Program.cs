@@ -8,7 +8,9 @@ using LumosEventCRM.Infrastructure.Persistence;
 using LumosEventCRM.Infrastructure.Persistence.PostgreSQL;
 using LumosEventCRM.Infrastructure.Security;
 using LumosEventCRM.Infrastructure.Services;
+using LumosEventCRM.Infrastructure.Services.Crm;
 using LumosEventCRM.Infrastructure.Services.Quotations;
+using LumosEventCRM.Infrastructure.Services.Remarks;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -115,6 +117,13 @@ builder.Services.AddScoped<IAccountQuotationQueryService, AccountQuotationQueryS
 builder.Services.AddScoped<IDealQuotationQueryService, DealQuotationQueryService>();
 builder.Services.AddScoped<IAccountRevisionService, AccountRevisionService>();
 builder.Services.AddScoped<IDealRevisionService, DealRevisionService>();
+builder.Services.AddScoped<IQuotationAttachmentService, QuotationAttachmentService>();
+builder.Services.AddScoped<IRemarkService, RemarkService>();
+builder.Services.AddScoped<IRemarkReminderService, RemarkReminderService>();
+builder.Services.AddScoped<IAccountReassignmentService, AccountReassignmentService>();
+builder.Services.AddScoped<IDealReassignmentService, DealReassignmentService>();
+builder.Services.AddScoped<IAccountStatusService, AccountStatusService>();
+builder.Services.AddScoped<IDealStatusService, DealStatusService>();
 
 // Background Reminder Worker (1-minute interval)
 builder.Services.AddHostedService<AppointmentReminderBackgroundService>();
@@ -171,6 +180,7 @@ try
     if (await pgCtx.Database.CanConnectAsync())
     {
         app.Logger.LogInformation("PostgreSQL connected successfully to database '{DatabaseName}'.", pgCtx.Database.GetDbConnection().Database);
+        await EnsureCrmSchemaExtensionsAsync(pgCtx);
     }
     else
     {
@@ -196,3 +206,107 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+static async Task EnsureCrmSchemaExtensionsAsync(AppDbContext db)
+{
+    const string sql = """
+        CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+        ALTER TABLE leads
+            ADD COLUMN IF NOT EXISTS owner_code BIGINT,
+            ADD COLUMN IF NOT EXISTS reassigned_at TIMESTAMPTZ,
+            ADD COLUMN IF NOT EXISTS reason_for_lost VARCHAR(128),
+            ADD COLUMN IF NOT EXISTS lost_date TIMESTAMPTZ,
+            ADD COLUMN IF NOT EXISTS won_date TIMESTAMPTZ,
+            ADD COLUMN IF NOT EXISTS status_date TIMESTAMPTZ;
+
+        ALTER TABLE deals
+            ADD COLUMN IF NOT EXISTS owner_code BIGINT,
+            ADD COLUMN IF NOT EXISTS reassigned_at TIMESTAMPTZ,
+            ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ,
+            ADD COLUMN IF NOT EXISTS deleted_by VARCHAR(64),
+            ADD COLUMN IF NOT EXISTS reason_for_lost VARCHAR(128),
+            ADD COLUMN IF NOT EXISTS lost_date TIMESTAMPTZ,
+            ADD COLUMN IF NOT EXISTS won_date TIMESTAMPTZ,
+            ADD COLUMN IF NOT EXISTS status_date TIMESTAMPTZ;
+
+        CREATE TABLE IF NOT EXISTS account_ownership_history (
+            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            account_id VARCHAR(64) NOT NULL,
+            from_owner_user_id VARCHAR(64),
+            from_owner_code BIGINT,
+            to_owner_user_id VARCHAR(64),
+            to_owner_code BIGINT,
+            reassigned_by VARCHAR(64),
+            reason TEXT,
+            reassigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE TABLE IF NOT EXISTS deal_ownership_history (
+            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            deal_id VARCHAR(64) NOT NULL,
+            from_owner_user_id VARCHAR(64),
+            from_owner_code BIGINT,
+            to_owner_user_id VARCHAR(64),
+            to_owner_code BIGINT,
+            description TEXT,
+            internal_comments TEXT,
+            reassigned_by VARCHAR(64),
+            reassigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE TABLE IF NOT EXISTS deal_status_history (
+            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            deal_id VARCHAR(64) NOT NULL,
+            old_status VARCHAR(64),
+            new_status VARCHAR(64) NOT NULL,
+            remarks TEXT,
+            reason_for_lost VARCHAR(128),
+            po_value DOUBLE PRECISION,
+            changed_by VARCHAR(64),
+            changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        ALTER TABLE deal_status_history
+            ADD COLUMN IF NOT EXISTS reason_for_lost VARCHAR(128),
+            ADD COLUMN IF NOT EXISTS po_value DOUBLE PRECISION;
+
+        CREATE TABLE IF NOT EXISTS account_status_history (
+            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            account_id VARCHAR(64) NOT NULL,
+            old_status VARCHAR(64),
+            new_status VARCHAR(64) NOT NULL,
+            status_note TEXT,
+            reason_for_lost VARCHAR(128),
+            po_value DOUBLE PRECISION,
+            changed_by VARCHAR(64),
+            changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_leads_owner_code_status ON leads (owner_code, status);
+        CREATE INDEX IF NOT EXISTS idx_deals_owner_code_status ON deals (owner_code, status);
+        CREATE INDEX IF NOT EXISTS idx_deals_deleted_created ON deals (is_deleted, created_at);
+        CREATE INDEX IF NOT EXISTS idx_acc_own_hist_account ON account_ownership_history (account_id, reassigned_at);
+        CREATE INDEX IF NOT EXISTS idx_deal_own_hist_deal ON deal_ownership_history (deal_id, reassigned_at);
+        CREATE INDEX IF NOT EXISTS idx_deal_status_hist_deal ON deal_status_history (deal_id, changed_at);
+        CREATE INDEX IF NOT EXISTS idx_acc_status_hist_account ON account_status_history (account_id, changed_at);
+
+        CREATE TABLE IF NOT EXISTS quotation_attachments (
+            id VARCHAR(64) PRIMARY KEY,
+            quotation_id VARCHAR(64) NOT NULL,
+            revision_id VARCHAR(64),
+            file_name VARCHAR(255) NOT NULL,
+            content_type VARCHAR(128) NOT NULL,
+            file_size BIGINT NOT NULL DEFAULT 0,
+            storage_path VARCHAR(512) NOT NULL,
+            uploaded_by VARCHAR(64),
+            uploaded_by_name VARCHAR(128),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_quotation_attachments_qid_rid ON quotation_attachments (quotation_id, revision_id);
+        """;
+
+    await db.Database.ExecuteSqlRawAsync(sql);
+}

@@ -135,3 +135,24 @@ public class PgQuotationLineItemConfiguration : IEntityTypeConfiguration<PgQuota
         b.HasIndex(x => x.QuotationId).HasDatabaseName("idx_quotation_line_items_qid");
     }
 }
+
+public class PgQuotationAttachmentConfiguration : IEntityTypeConfiguration<PgQuotationAttachment>
+{
+    public void Configure(EntityTypeBuilder<PgQuotationAttachment> b)
+    {
+        b.ToTable("quotation_attachments");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id").HasMaxLength(64);
+        b.Property(x => x.QuotationId).HasColumnName("quotation_id").HasMaxLength(64).IsRequired();
+        b.Property(x => x.RevisionId).HasColumnName("revision_id").HasMaxLength(64);
+        b.Property(x => x.FileName).HasColumnName("file_name").HasMaxLength(255).IsRequired();
+        b.Property(x => x.ContentType).HasColumnName("content_type").HasMaxLength(128).IsRequired();
+        b.Property(x => x.FileSize).HasColumnName("file_size");
+        b.Property(x => x.StoragePath).HasColumnName("storage_path").HasMaxLength(512).IsRequired();
+        b.Property(x => x.UploadedBy).HasColumnName("uploaded_by").HasMaxLength(64);
+        b.Property(x => x.UploadedByName).HasColumnName("uploaded_by_name").HasMaxLength(128);
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+
+        b.HasIndex(x => new { x.QuotationId, x.RevisionId }).HasDatabaseName("idx_quotation_attachments_qid_rid");
+    }
+}
