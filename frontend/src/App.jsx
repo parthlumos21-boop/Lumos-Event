@@ -36,6 +36,19 @@ const AccountList = lazy(() => import('./modules/crm/accounts/pages/AccountList'
 const AccountDetails = lazy(() => import('./modules/crm/accounts/pages/AccountDetails'));
 const DealList = lazy(() => import('./modules/crm/deals/pages/DealList'));
 const DealDetails = lazy(() => import('./modules/crm/deals/pages/DealDetails'));
+const MyAccountsPage = lazy(() =>
+  import('./modules/accounts/pages/MyAccountsPage').then((m) => ({ default: m.MyAccountsPage }))
+);
+const SearchAccountsPage = lazy(() =>
+  import('./modules/accounts/pages/MyAccountsPage').then((m) => ({ default: m.SearchAccountsPage }))
+);
+const ViewDealsPage = lazy(() =>
+  import('./modules/deals/pages/ViewDealsPage').then((m) => ({ default: m.ViewDealsPage }))
+);
+const SearchDealsPage = lazy(() =>
+  import('./modules/deals/pages/ViewDealsPage').then((m) => ({ default: m.SearchDealsPage }))
+);
+const ReassignDealPage = lazy(() => import('./modules/deals/pages/ReassignDealPage'));
 const QuotationsPage = lazy(() => import('./features/quotations/pages/QuotationsPage'));
 const AccountRevisionHistoryPage = lazy(() => import('./features/quotations/pages/revisions/AccountRevisionHistoryPage'));
 const DealRevisionHistoryPage = lazy(() => import('./features/quotations/pages/revisions/DealRevisionHistoryPage'));
@@ -95,6 +108,14 @@ function App() {
             <Route path="crm/deals/my" element={withCRMSuspense(<DealList portal="admin" onlyMine />)} />
             <Route path="crm/deals/search" element={withCRMSuspense(<DealList portal="admin" />)} />
             <Route path="crm/deals/:id" element={withCRMSuspense(<DealDetails portal="admin" />)} />
+            <Route path="accounts/my-accounts" element={withCRMSuspense(<MyAccountsPage portal="admin" />)} />
+            <Route path="accounts/search" element={withCRMSuspense(<SearchAccountsPage portal="admin" />)} />
+            <Route path="accounts/view/:id" element={withCRMSuspense(<AccountDetails portal="admin" />)} />
+            <Route path="deals/my" element={withCRMSuspense(<ViewDealsPage portal="admin" />)} />
+            <Route path="deals/view" element={withCRMSuspense(<ViewDealsPage portal="admin" />)} />
+            <Route path="deals/search" element={withCRMSuspense(<SearchDealsPage portal="admin" />)} />
+            <Route path="deals/view/:id" element={withCRMSuspense(<DealDetails portal="admin" />)} />
+            <Route path="crm-actions/re-assign-deal" element={withCRMSuspense(<ReassignDealPage portal="admin" />)} />
           </Route>
 
           {/* User Routes: Accessible by authenticated users/employees/admin */}
@@ -149,6 +170,19 @@ function App() {
             <Route path="crm/deals/my" element={withCRMSuspense(<DealList portal="user" onlyMine />)} />
             <Route path="crm/deals/search" element={withCRMSuspense(<DealList portal="user" />)} />
             <Route path="crm/deals/:id" element={withCRMSuspense(<DealDetails portal="user" />)} />
+            <Route path="deals/my" element={withCRMSuspense(<ViewDealsPage portal="user" />)} />
+            <Route path="deals/view" element={withCRMSuspense(<ViewDealsPage portal="user" />)} />
+            <Route path="deals/search" element={withCRMSuspense(<SearchDealsPage portal="user" />)} />
+            <Route path="deals/view/:id" element={withCRMSuspense(<DealDetails portal="user" />)} />
+            <Route path="sales/quotations" element={withCRMSuspense(<QuotationsPage />)} />
+            <Route
+              path="sales/quotations/account/:quotationId/revisions"
+              element={withCRMSuspense(<AccountRevisionHistoryPage />)}
+            />
+            <Route
+              path="sales/quotations/deal/:quotationId/revisions"
+              element={withCRMSuspense(<DealRevisionHistoryPage />)}
+            />
           </Route>
 
           {/* Admin Sales Quotations & Separate Revision History Routes */}
@@ -189,6 +223,45 @@ function App() {
               path="quotations/deal/:quotationId/revisions"
               element={withCRMSuspense(<DealRevisionHistoryPage />)}
             />
+          </Route>
+
+          {/* Normal User Isolated Accounts & Deals Routes */}
+          <Route
+            path="/accounts"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'employee', 'user']}>
+                <UserLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="my-accounts" element={withCRMSuspense(<MyAccountsPage portal="user" />)} />
+            <Route path="search" element={withCRMSuspense(<SearchAccountsPage portal="user" />)} />
+            <Route path="view/:id" element={withCRMSuspense(<AccountDetails portal="user" />)} />
+          </Route>
+
+          <Route
+            path="/deals"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'employee', 'user']}>
+                <UserLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="my" element={withCRMSuspense(<ViewDealsPage portal="user" />)} />
+            <Route path="view" element={withCRMSuspense(<ViewDealsPage portal="user" />)} />
+            <Route path="search" element={withCRMSuspense(<SearchDealsPage portal="user" />)} />
+            <Route path="view/:id" element={withCRMSuspense(<DealDetails portal="user" />)} />
+          </Route>
+
+          <Route
+            path="/crm-actions"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'employee', 'user']}>
+                <UserLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="re-assign-deal" element={withCRMSuspense(<ReassignDealPage portal="user" />)} />
           </Route>
 
           {/* Catch-all */}

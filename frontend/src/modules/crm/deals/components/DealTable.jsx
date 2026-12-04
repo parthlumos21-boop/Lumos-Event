@@ -1,41 +1,51 @@
 import React from 'react';
 import Table from '../../../../components/common/Table';
+import DealNumberMenu from '../../../deals/components/DealNumberMenu';
+import { getDealStatusLabel } from '../../../deals/constants/dealStatusOptions';
 import { formatCRMDate, formatCurrencyINR, getStageInfo } from '../../shared/constants/crmOptions';
 
 export const DealTable = ({
   items = [],
   loading = false,
   role = 'admin',
-  onViewDeal
+  showDealType = false,
+  canReassign = false,
+  canDelete = false,
+  onViewDeal,
+  onAddReminder,
+  onChangeStatus,
+  onGenerateQuotation,
+  onReassignDeal,
+  onDeleteDeal
 }) => {
   const columns = [
     {
       key: 'dealNumber',
-      label: 'Deal ID',
+      label: 'Deal No',
       render: (row) => (
-        <span className="font-mono font-bold text-[#31747d] whitespace-nowrap">
-          {row.dealNumber || '-'}
-        </span>
+        <DealNumberMenu
+          deal={row}
+          canReassign={canReassign}
+          canDelete={canDelete}
+          onViewDeal={(_, id) => onViewDeal?.(id)}
+          onViewConvertedDeal={(_, id) => onViewDeal?.(id)}
+          onManageDeal={(_, id) => onViewDeal?.(id)}
+          onAddReminder={onAddReminder}
+          onChangeStatus={onChangeStatus}
+          onGenerateQuotation={(_, id) => onGenerateQuotation?.(id)}
+          onReassignDeal={onReassignDeal}
+          onDeleteDeal={onDeleteDeal}
+        />
       )
     },
     {
-      key: 'dealName',
-      label: 'Deal / Project',
+      key: 'accountName',
+      label: 'Account Name',
       render: (row) => (
         <div>
-          <div className="font-semibold text-gray-900">{row.dealName || '-'}</div>
-          <div className="text-[10.5px] text-gray-400">
-            {row.productCategory || row.dealType || '-'}
+          <div className="font-semibold text-gray-900">
+            {row.accountName || row.linkedAccountName || row.customerName || '-'}
           </div>
-        </div>
-      )
-    },
-    {
-      key: 'customerName',
-      label: 'Customer',
-      render: (row) => (
-        <div>
-          <div className="text-gray-800 font-medium">{row.customerName || '-'}</div>
           {row.accountNumber && (
             <div className="text-[10.5px] font-mono text-gray-400">{row.accountNumber}</div>
           )}
@@ -43,8 +53,24 @@ export const DealTable = ({
       )
     },
     {
+      key: 'projectName',
+      label: 'Project Name',
+      render: (row) => (
+        <div className="font-medium text-gray-900">{row.projectName || row.dealName || '-'}</div>
+      )
+    },
+    {
+      key: 'dealDate',
+      label: 'Deal Date',
+      render: (row) => (
+        <span className="text-gray-600 whitespace-nowrap font-mono text-[11px]">
+          {formatCRMDate(row.dealDate || row.createdAt)}
+        </span>
+      )
+    },
+    {
       key: 'dealOwner',
-      label: 'Owner',
+      label: 'Deal Owner',
       render: (row) => {
         const initial = (row.dealOwner || '?').trim().charAt(0).toUpperCase();
         return (
@@ -57,37 +83,71 @@ export const DealTable = ({
         );
       }
     },
+    ...(showDealType
+      ? [
+          {
+            key: 'dealType',
+            label: 'Deal Type',
+            render: (row) => row.dealType || '-'
+          }
+        ]
+      : []),
     {
-      key: 'poValue',
-      label: 'PO Value',
-      render: (row) => (
-        <span className="font-semibold text-gray-800 whitespace-nowrap">
-          {formatCurrencyINR(row.poValue ?? row.dealValue)}
-        </span>
-      )
-    },
-    {
-      key: 'stage',
-      label: 'Stage',
+      key: 'status',
+      label: 'Deal Status',
       render: (row) => {
-        const stageInfo = getStageInfo(row.status || row.stage || 'new');
+        const statusVal = row.status || 'new';
+        const badgeInfo = getStageInfo(statusVal);
         return (
           <span
-            className={`px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold whitespace-nowrap ${stageInfo.badge}`}
+            className={`px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold whitespace-nowrap ${badgeInfo.badge}`}
           >
-            {stageInfo.label}
+            {getDealStatusLabel(statusVal)}
           </span>
         );
       }
     },
     {
-      key: 'expectedClosureDate',
-      label: 'Expected Close',
+      key: 'dealValue',
+      label: 'Deal Value',
       render: (row) => (
-        <span className="text-gray-500 whitespace-nowrap font-mono text-[11px]">
-          {formatCRMDate(row.expectedClosureDate)}
+        <span className="font-semibold text-gray-800 whitespace-nowrap">
+          {formatCurrencyINR(row.dealValue)}
         </span>
       )
+    },
+    {
+      key: 'poValue',
+      label: 'PO Value',
+      render: (row) => (
+        <span className="font-semibold text-gray-800 whitespace-nowrap">
+          {formatCurrencyINR(row.poValue)}
+        </span>
+      )
+    },
+    {
+      key: 'jobNo',
+      label: 'Job No',
+      render: (row) => <span className="font-mono text-gray-700 whitespace-nowrap">{row.jobNo || '-'}</span>
+    },
+    {
+      key: 'quotationNumber',
+      label: 'Quotation No.',
+      render: (row) => (
+        <span className="font-mono text-[#31747d] font-semibold whitespace-nowrap">
+          {row.quotationNumber || '-'}
+        </span>
+      )
+    },
+    {
+      key: 'quotationOwnerName',
+      label: 'Quotation Owner Name',
+      render: (row) => row.quotationOwnerName || '-'
+    },
+    {
+      key: 'reasonForLost',
+      label: 'Lost Order Reason',
+      render: (row) => row.reasonForLost || '-'
     }
   ];
 

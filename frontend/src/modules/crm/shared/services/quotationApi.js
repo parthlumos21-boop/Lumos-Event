@@ -44,6 +44,38 @@ export const quotationApi = {
   async updateStatus(id, status) {
     const res = await axiosClient.patch(`/quotations/${id}/status`, { status });
     return res.data?.data;
+  },
+
+  async getRevisionSnapshot(quotationId, revisionId) {
+    const res = await axiosClient.get(`/quotations/${quotationId}/revisions/${revisionId}`);
+    return res.data?.data;
+  },
+
+  async listAttachments(quotationId, revisionId) {
+    const res = await axiosClient.get(`/quotations/${quotationId}/attachments`, {
+      params: revisionId ? { revisionId } : undefined
+    });
+    return res.data?.items || res.data?.data || [];
+  },
+
+  async uploadAttachment(quotationId, file, revisionId, onProgress) {
+    const fd = new FormData();
+    fd.append('file', file);
+    if (revisionId) fd.append('revisionId', revisionId);
+    const res = await axiosClient.post(`/quotations/${quotationId}/attachments`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (evt) => {
+        if (evt.total && onProgress) {
+          onProgress(Math.round((evt.loaded * 100) / evt.total));
+        }
+      }
+    });
+    return res.data?.data;
+  },
+
+  async deleteAttachment(quotationId, attachmentId) {
+    const res = await axiosClient.delete(`/quotations/${quotationId}/attachments/${attachmentId}`);
+    return res.data;
   }
 };
 

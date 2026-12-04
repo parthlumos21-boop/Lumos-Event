@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   MessageSquare,
+  RefreshCw,
   FilePlus2,
   FileText,
   UserCog,
@@ -15,16 +16,15 @@ import {
 import DealHeader from '../details/DealHeader';
 import DealSummary from '../components/DealSummary';
 import DealStageTimeline from '../details/DealStageTimeline';
-import ContactInformation from '../details/ContactInformation';
 import DealInformation from '../details/DealInformation';
-import TrackingInformation from '../details/TrackingInformation';
 import OtherDetails from '../details/OtherDetails';
 import QuickActions from '../details/QuickActions';
-import ActivityUpdates from '../../shared/components/activity/ActivityUpdates';
-import NotesRemarksModal from '../../shared/components/NotesRemarksModal';
+import DetailsWorkspace from '../../shared/components/DetailsWorkspace';
+import ActivityTimeline from '../../../../features/remarks/components/ActivityTimeline';
+import AddRemarksModal from '../../../../features/remarks/components/AddRemarksModal';
 import QuotationModal from '../../shared/components/QuotationModal';
-import ReassignModal from '../../shared/components/ReassignModal';
-import ConvertToPOModal from '../../shared/components/ConvertToPOModal';
+import ReassignDealModal from '../../../deals/modals/ReassignDealModal';
+import DealChangeStatusModal from '../../../deals/modals/DealChangeStatusModal';
 import SendMailModal from '../../shared/components/SendMailModal';
 import ReminderModal from '../../shared/components/ReminderModal';
 import useDealDetails from '../details/hooks/useDealDetails';
@@ -52,13 +52,18 @@ export const DealDetails = ({ portal = 'admin' }) => {
     updateDealStage
   } = useDealDetails(id);
 
+  const handleInlineFieldSave = async (fieldKey, value) => {
+    await dealApi.update(id, { [fieldKey]: value });
+    await reload();
+  };
+
   const [notesOpen, setNotesOpen] = useState(false);
   const [quoteMode, setQuoteMode] = useState(null);
   const [reassignOpen, setReassignOpen] = useState(false);
-  const [poOpen, setPoOpen] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
   const [reminderOpen, setReminderOpen] = useState(false);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [statusModalInitial, setStatusModalInitial] = useState(null);
 
   if (loading) {
     return (
@@ -80,6 +85,15 @@ export const DealDetails = ({ portal = 'admin' }) => {
 
   const actionItems = [
     { key: 'notes', label: 'Add Notes / Remarks', icon: MessageSquare, onClick: () => setNotesOpen(true) },
+    {
+      key: 'changeStatus',
+      label: 'Change Status',
+      icon: RefreshCw,
+      onClick: () => {
+        setStatusModalInitial(null);
+        setStatusModalOpen(true);
+      }
+    },
     { key: 'genQuote', label: 'Generate Quotation', icon: FilePlus2, onClick: () => setQuoteMode('create') },
     {
       key: 'viewQuote',
@@ -90,10 +104,13 @@ export const DealDetails = ({ portal = 'admin' }) => {
     { key: 'reassign', label: 'Re-Assign Deal', icon: UserCog, onClick: () => setReassignOpen(true) },
     {
       key: 'po',
-      label: deal?.poConverted ? `PO Converted (${deal.poNumber})` : 'Convert To PO',
+      label: deal?.poConverted || deal?.status === 'convert_to_po' ? 'PO Converted' : 'Convert To PO',
       icon: BadgeCheck,
-      disabled: Boolean(deal?.poConverted),
-      onClick: () => setPoOpen(true)
+      disabled: Boolean(deal?.poConverted || deal?.status === 'convert_to_po'),
+      onClick: () => {
+        setStatusModalInitial('convert_to_po');
+        setStatusModalOpen(true);
+      }
     },
     { key: 'mail', label: 'Send Mail', icon: Mail, onClick: () => setMailOpen(true) },
     { key: 'reminder', label: 'Add Reminder', icon: Bell, onClick: () => setReminderOpen(true) }
@@ -117,7 +134,11 @@ export const DealDetails = ({ portal = 'admin' }) => {
       )}
 
       {/* 6 Compact Summary Cards */}
-      <DealSummary deal={deal} />
+      <DealSummary
+        deal={deal}
+        updatingStatus={updatingStage}
+        onInlineStatusChange={updateDealStage}
+      />
 
       {/* Dynamic Pipeline View (matches Account Pipeline) */}
       <DealStageTimeline
@@ -127,93 +148,64 @@ export const DealDetails = ({ portal = 'admin' }) => {
         onSelectStage={updateDealStage}
       />
 
-      {/* ROW 1: Contact Information | Deal Information | Tracking Information */}
-      <div className="deal-primary-grid">
-        <ContactInformation deal={deal} />
-        <DealInformation deal={deal} />
-        <TrackingInformation deal={deal} />
-      </div>
+      {/* COMPACT TWO-COLUMN WORKSPACE (Left: Deal Info + Additional Info | Right: Quick Actions + Activity & Updates) */}
+      <DetailsWorkspace
+        primaryContent={
+          <>
+            <DealInformation deal={deal} onSaveField={handleInlineFieldSave} />
+            <OtherDetails deal={deal} onSaveField={handleInlineFieldSave} />
+          </>
+        }
+        sidebarContent={
+          <>
+            <QuickActions
+              deal={deal}
+              onEmail={() => setMailOpen(true)}
+              onCallLog={() => setNotesOpen(true)}
+              onAddRemark={() => setNotesOpen(true)}
+              onReminder={() => setReminderOpen(true)}
+              onStatus={() => {
+                setStatusModalInitial(null);
+                setStatusModalOpen(true);
+              }}
+              onDocuments={() => setQuoteMode('view')}
+              onConvertToPO={() => {
+                setStatusModalInitial('convert_to_po');
+                setStatusModalOpen(true);
+              }}
+            />
 
-      {/* ROW 2: Other Details | Quick Actions + Activity & Updates */}
-      <div className="deal-secondary-grid">
-        <OtherDetails deal={deal} />
-        <div className="deal-secondary-right">
-          <QuickActions
-            deal={deal}
-            onEmail={() => setMailOpen(true)}
-            onCallLog={() => setNotesOpen(true)}
-            onAddRemark={() => setNotesOpen(true)}
-            onReminder={() => setReminderOpen(true)}
-            onStatus={() => setStatusModalOpen(true)}
-            onDocuments={() => setQuoteMode('view')}
-            onConvertToPO={() => setPoOpen(true)}
-          />
+            <ActivityTimeline
+              entityType="deal"
+              entityId={id}
+              systemActivities={activities}
+              refreshKey={notesOpen ? 0 : 1}
+              onReminderCompleted={reload}
+            />
+          </>
+        }
+      />
 
-          <ActivityUpdates
-            moduleType="deal"
-            recordId={id}
-            activities={activities}
-            reminders={reminders}
-            loading={loading}
-            onRetry={reload}
-            onCompleteReminder={async (remId) => {
-              await crmSharedApi.updateReminderStatus(remId, 'Completed');
-              reload();
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Status Update Modal */}
-      {statusModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm border border-gray-200 overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-gray-900">Update Deal Stage</h3>
-              <button
-                type="button"
-                onClick={() => setStatusModalOpen(false)}
-                className="p-1 text-gray-400 hover:text-gray-600 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="p-4 space-y-1.5">
-              {Object.entries(STAGE_META).map(([key, meta]) => {
-                const active = (deal?.status || deal?.stage || 'new') === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    disabled={updatingStage}
-                    onClick={async () => {
-                      await updateDealStage(key);
-                      setStatusModalOpen(false);
-                    }}
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${
-                      active
-                        ? 'border-[#31747d] bg-[#31747d]/10 text-[#31747d]'
-                        : 'border-gray-200 hover:bg-gray-50 text-gray-700'
-                    }`}
-                  >
-                    <span>{meta.label}</span>
-                    {active && <span className="text-[10px] font-bold uppercase">Current</span>}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+      <DealChangeStatusModal
+        isOpen={statusModalOpen}
+        onClose={() => {
+          setStatusModalOpen(false);
+          setStatusModalInitial(null);
+        }}
+        deal={deal}
+        initialStatus={statusModalInitial}
+        onUpdated={reload}
+      />
 
       {/* Existing Modals */}
-      <NotesRemarksModal
+      <AddRemarksModal
         isOpen={notesOpen}
         onClose={() => setNotesOpen(false)}
         entityType="deal"
         entityId={id}
+        entityData={deal}
         userOptions={userOptions}
-        onSaved={reload}
+        onSuccess={reload}
       />
 
       <QuotationModal
@@ -228,26 +220,11 @@ export const DealDetails = ({ portal = 'admin' }) => {
         onCreated={reload}
       />
 
-      <ReassignModal
+      <ReassignDealModal
         isOpen={reassignOpen}
         onClose={() => setReassignOpen(false)}
-        title="Re-Assign Deal"
-        currentOwner={deal?.dealOwner}
-        userOptions={userOptions}
-        onConfirm={async (payload) => {
-          await dealApi.reassign(id, payload);
-          await reload();
-        }}
-      />
-
-      <ConvertToPOModal
-        isOpen={poOpen}
-        onClose={() => setPoOpen(false)}
-        defaultPoValue={deal?.poValue || deal?.dealValue || 0}
-        onConfirm={async (payload) => {
-          await dealApi.convertToPO(id, payload);
-          await reload();
-        }}
+        deal={deal}
+        onReassigned={reload}
       />
 
       <SendMailModal

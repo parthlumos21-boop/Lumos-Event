@@ -8,6 +8,7 @@ import {
   Mail,
   Bell,
   RefreshCw,
+  BadgeCheck,
   Trash2,
   Loader2,
   AlertCircle,
@@ -21,10 +22,12 @@ import ContactAddress from '../details/ContactAddress';
 import CustomerProjectInformation from '../details/CustomerProjectInformation';
 import QuickActions from '../details/QuickActions';
 import AdditionalInformation from '../details/AdditionalInformation';
-import ActivityUpdates from '../../shared/components/activity/ActivityUpdates';
-import NotesRemarksModal from '../../shared/components/NotesRemarksModal';
+import DetailsWorkspace from '../../shared/components/DetailsWorkspace';
+import ActivityTimeline from '../../../../features/remarks/components/ActivityTimeline';
+import AddRemarksModal from '../../../../features/remarks/components/AddRemarksModal';
 import QuotationModal from '../../shared/components/QuotationModal';
-import ReassignModal from '../../shared/components/ReassignModal';
+import ReassignAccountModal from '../../../accounts/modals/ReassignAccountModal';
+import AccountChangeStatusModal from '../../../accounts/modals/AccountChangeStatusModal';
 import SendMailModal from '../../shared/components/SendMailModal';
 import ReminderModal from '../../shared/components/ReminderModal';
 import ConfirmDialog from '../../shared/components/ConfirmDialog';
@@ -62,8 +65,14 @@ export const AccountDetails = ({ portal = 'admin' }) => {
   const [mailOpen, setMailOpen] = useState(false);
   const [reminderOpen, setReminderOpen] = useState(false);
   const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [statusModalInitial, setStatusModalInitial] = useState(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  const handleInlineFieldSave = async (fieldKey, value) => {
+    await accountApi.update(id, { [fieldKey]: value });
+    await reload();
+  };
 
   const handleDelete = async () => {
     setDeleting(true);
@@ -98,6 +107,15 @@ export const AccountDetails = ({ portal = 'admin' }) => {
 
   const actionItems = [
     { key: 'notes', label: 'Add Notes / Remarks', icon: MessageSquare, onClick: () => setNotesOpen(true) },
+    {
+      key: 'convertToPo',
+      label: account?.status === 'convert_to_po' ? 'PO Converted' : 'Convert To PO',
+      icon: BadgeCheck,
+      onClick: () => {
+        setStatusModalInitial('convert_to_po');
+        setStatusModalOpen(true);
+      }
+    },
     { key: 'genQuote', label: 'Generate Quotation', icon: FilePlus2, onClick: () => setQuoteMode('create') },
     {
       key: 'viewQuote',
@@ -106,7 +124,15 @@ export const AccountDetails = ({ portal = 'admin' }) => {
       onClick: () => setQuoteMode('view')
     },
     { key: 'reassign', label: 'Re-Assign Account', icon: UserCog, onClick: () => setReassignOpen(true) },
-    { key: 'status', label: 'Change Status', icon: RefreshCw, onClick: () => setStatusModalOpen(true) },
+    {
+      key: 'status',
+      label: 'Change Status',
+      icon: RefreshCw,
+      onClick: () => {
+        setStatusModalInitial(null);
+        setStatusModalOpen(true);
+      }
+    },
     { key: 'mail', label: 'Send Mail', icon: Mail, onClick: () => setMailOpen(true) },
     { key: 'reminder', label: 'Add Reminder', icon: Bell, onClick: () => setReminderOpen(true) }
   ];
@@ -137,7 +163,11 @@ export const AccountDetails = ({ portal = 'admin' }) => {
       )}
 
       {/* 2. ACCOUNT SUMMARY (Metadata + Lifecycle Pipeline) */}
-      <AccountMetadata account={account} />
+      <AccountMetadata
+        account={account}
+        updatingStatus={updatingStage}
+        onInlineStatusChange={updateAccountStage}
+      />
 
       <AccountStageTracker
         account={account}
@@ -145,95 +175,62 @@ export const AccountDetails = ({ portal = 'admin' }) => {
         onSelectStage={updateAccountStage}
       />
 
-      {/* 3. ROW 1: Customer & Project Information (50%) | Quick Actions + Activity & Updates (50%) */}
-      <div className="account-row1-grid">
-        <CustomerProjectInformation account={account} />
+      {/* 3. COMPACT TWO-COLUMN WORKSPACE (Left: All Business Info | Right: Quick Actions + Activity & Updates) */}
+      <DetailsWorkspace
+        primaryContent={
+          <>
+            <CustomerProjectInformation account={account} onSaveField={handleInlineFieldSave} />
+            <ContactAddress account={account} onSaveField={handleInlineFieldSave} />
+            <AdditionalInformation
+              account={account}
+              linkedDeals={linkedDeals}
+              onSaveField={handleInlineFieldSave}
+              onViewDeal={(dealId) => navigate(`${base}/deals/${dealId}`)}
+            />
+          </>
+        }
+        sidebarContent={
+          <>
+            <QuickActions
+              onEmail={() => setMailOpen(true)}
+              onCallLog={() => setNotesOpen(true)}
+              onAddRemark={() => setNotesOpen(true)}
+              onReminder={() => setReminderOpen(true)}
+              onStatus={() => setStatusModalOpen(true)}
+              onDocuments={() => setQuoteMode('view')}
+            />
 
-        <div className="account-row1-right">
-          <QuickActions
-            onEmail={() => setMailOpen(true)}
-            onCallLog={() => setNotesOpen(true)}
-            onAddRemark={() => setNotesOpen(true)}
-            onReminder={() => setReminderOpen(true)}
-            onStatus={() => setStatusModalOpen(true)}
-            onDocuments={() => setQuoteMode('view')}
-          />
-
-          <ActivityUpdates
-            moduleType="account"
-            recordId={id}
-            activities={activities}
-            reminders={reminders}
-            loading={loading}
-            onRetry={reload}
-            onCompleteReminder={async (remId) => {
-              await crmSharedApi.updateReminderStatus(remId, 'Completed');
-              reload();
-            }}
-          />
-        </div>
-      </div>
-
-      {/* 4. ROW 2: Full-Width Contact & Address */}
-      <ContactAddress account={account} />
-
-      {/* 5. ROW 3: Full-Width Additional Information */}
-      <AdditionalInformation
-        account={account}
-        linkedDeals={linkedDeals}
-        onViewDeal={(dealId) => navigate(`${base}/deals/${dealId}`)}
+            <ActivityTimeline
+              entityType="account"
+              entityId={id}
+              systemActivities={activities}
+              refreshKey={notesOpen ? 0 : 1}
+              onReminderCompleted={reload}
+            />
+          </>
+        }
       />
 
-      {/* Change Status Modal */}
-      {statusModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm border border-gray-200 overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-gray-900">Update Account Status</h3>
-              <button
-                type="button"
-                onClick={() => setStatusModalOpen(false)}
-                className="p-1 text-gray-400 hover:text-gray-600 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="p-4 space-y-1.5">
-              {Object.entries(STAGE_META).map(([key, meta]) => {
-                const active = (account?.status || account?.stage || 'new') === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    disabled={updatingStage}
-                    onClick={async () => {
-                      await updateAccountStage(key);
-                      setStatusModalOpen(false);
-                    }}
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${
-                      active
-                        ? 'border-[#31747d] bg-[#31747d]/10 text-[#31747d]'
-                        : 'border-gray-200 hover:bg-gray-50 text-gray-700'
-                    }`}
-                  >
-                    <span>{meta.label}</span>
-                    {active && <span className="text-[10px] font-bold uppercase">Current</span>}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+      <AccountChangeStatusModal
+        isOpen={statusModalOpen}
+        onClose={() => {
+          setStatusModalOpen(false);
+          setStatusModalInitial(null);
+        }}
+        account={account}
+        initialStatus={statusModalInitial}
+        onUpdated={reload}
+      />
 
       {/* Existing Modals */}
-      <NotesRemarksModal
+      <AddRemarksModal
         isOpen={notesOpen}
         onClose={() => setNotesOpen(false)}
         entityType="account"
         entityId={id}
+        entityData={account}
         userOptions={userOptions}
-        onSaved={reload}
+        onSuccess={reload}
       />
 
       <QuotationModal
@@ -248,16 +245,11 @@ export const AccountDetails = ({ portal = 'admin' }) => {
         onCreated={reload}
       />
 
-      <ReassignModal
+      <ReassignAccountModal
         isOpen={reassignOpen}
         onClose={() => setReassignOpen(false)}
-        title="Re-Assign Account"
-        currentOwner={account?.accountOwner}
-        userOptions={userOptions}
-        onConfirm={async (payload) => {
-          await accountApi.reassign(id, payload);
-          await reload();
-        }}
+        account={account}
+        onReassigned={reload}
       />
 
       <SendMailModal

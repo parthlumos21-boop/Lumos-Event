@@ -27,6 +27,21 @@ export const accountApi = {
     return res.data?.data;
   },
 
+  async updateStatus(id, status) {
+    const res = await axiosClient.patch(`/sales-crm/accounts/${id}/status`, { status });
+    return res.data?.data;
+  },
+
+  async changeStatus(id, payload) {
+    const res = await axiosClient.patch(`/sales-crm/accounts/${id}/change-status`, payload);
+    return res.data?.data;
+  },
+
+  async savePoValue(id, poValue) {
+    const res = await axiosClient.patch(`/sales-crm/accounts/${id}/po-value`, { poValue });
+    return res.data?.data;
+  },
+
   async remove(id) {
     const res = await axiosClient.delete(`/sales-crm/accounts/${id}`);
     return res.data;

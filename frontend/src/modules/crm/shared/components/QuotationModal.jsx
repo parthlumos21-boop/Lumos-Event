@@ -10,6 +10,8 @@ import OrganizationDetails from './quotation/OrganizationDetails';
 import ClientDetails from './quotation/ClientDetails';
 import QuotationFooter from './quotation/QuotationFooter';
 import QuotationRevisionHistory from './quotation/QuotationRevisionHistory';
+import RevisionPipeline from './quotation/RevisionPipeline';
+import AttachmentManager from './quotation/AttachmentManager';
 
 export const QuotationModal = ({
   isOpen,
@@ -25,6 +27,11 @@ export const QuotationModal = ({
   const [actionBusyId, setActionBusyId] = useState('');
   const [actionError, setActionError] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [selectedRevisionId, setSelectedRevisionId] = useState('current');
+  const [historicalSnapshot, setHistoricalSnapshot] = useState(null);
+  const [loadingSnapshot, setLoadingSnapshot] = useState(false);
+  const [attachments, setAttachments] = useState([]);
 
   const {
     form,
@@ -51,9 +58,63 @@ export const QuotationModal = ({
   const hasExisting = Boolean(contextData?.latestQuotationId);
   const nextAllowed = contextData ? Boolean(contextData.nextRevisionAllowed) : true;
   const activeCode = hasExisting && nextAllowed ? contextData.nextRevisionCode : form.currentRevision || 'R0';
+  const isHistoricalView = selectedRevisionId !== 'current' && Boolean(historicalSnapshot);
+
+  const handleSelectRevision = async (rev) => {
+    if (!rev?.id || rev.id === 'current') {
+      setSelectedRevisionId('current');
+      setHistoricalSnapshot(null);
+      return;
+    }
+    setSelectedRevisionId(rev.id);
+    setLoadingSnapshot(true);
+    try {
+      const snap = await quotationApi.getRevisionSnapshot(contextData?.latestQuotationId || rev.quotationId, rev.id);
+      setHistoricalSnapshot(snap?.quotation || null);
+      setAttachments(snap?.attachments || []);
+    } catch {
+      setHistoricalSnapshot(null);
+    } finally {
+      setLoadingSnapshot(false);
+    }
+  };
+
+  const handleSelectCurrent = () => {
+    setSelectedRevisionId('current');
+    setHistoricalSnapshot(null);
+  };
+
+  const activeForm = isHistoricalView && historicalSnapshot
+    ? {
+        ...form,
+        quotationDate: historicalSnapshot.quotationDate || form.quotationDate,
+        accountName: historicalSnapshot.customerName || form.accountName,
+        projectName: historicalSnapshot.projectName || form.projectName,
+        contactPerson: historicalSnapshot.contactPerson || form.contactPerson,
+        productGroup: historicalSnapshot.productGroup || form.productGroup,
+        productName: historicalSnapshot.productName || form.productName,
+        hsnCode: historicalSnapshot.hsnCode || form.hsnCode,
+        quotationNumber: historicalSnapshot.quotationNumber || form.quotationNumber,
+        validUntil: historicalSnapshot.validUntil || form.validUntil,
+        currency: historicalSnapshot.currency || form.currency,
+        currentRevision: historicalSnapshot.revisionCode || form.currentRevision
+      }
+    : form;
+
+  const activeAmounts = isHistoricalView && historicalSnapshot
+    ? {
+        ...revisionAmounts,
+        [historicalSnapshot.revisionCode || 'R0']: historicalSnapshot.totalAmount
+      }
+    : revisionAmounts;
+
+  const activeFooterAmt = isHistoricalView && historicalSnapshot
+    ? historicalSnapshot.totalAmount
+    : revisionAmounts[activeCode];
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isHistoricalView) return;
     const created = await submitQuotation();
     if (created) {
       onCreated?.();
@@ -89,21 +150,23 @@ export const QuotationModal = ({
     }
   };
 
-  const rawFooterAmt = revisionAmounts[activeCode];
   const displayTotal =
-    rawFooterAmt !== undefined && rawFooterAmt !== null && String(rawFooterAmt).trim() !== '' && !Number.isNaN(Number(rawFooterAmt))
-      ? Number(rawFooterAmt).toLocaleString('en-IN')
+    activeFooterAmt !== undefined && activeFooterAmt !== null && String(activeFooterAmt).trim() !== '' && !Number.isNaN(Number(activeFooterAmt))
+      ? Number(activeFooterAmt).toLocaleString('en-IN')
       : '';
 
   return (
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-xs font-sans">
-        <div className="bg-white rounded-2xl shadow-xl w-full max-w-5xl border border-[#E5E9EF] overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="bg-white rounded-2xl shadow-xl w-full max-w-5xl border border-[#E1E7EF] overflow-hidden max-h-[92vh] flex flex-col">
           <QuotationHeader
             mode={mode}
-            profileName={form.accountName || customerName}
+            profileName={activeForm.accountName || customerName}
             quotationsCount={quotations.length}
+            attachmentCount={attachments.length}
             saving={saving}
+            disabledGenerate={isHistoricalView}
+            onToggleUpload={() => setUploadOpen((v) => !v)}
             onClose={onClose}
           />
 
@@ -225,21 +288,65 @@ export const QuotationModal = ({
                   </div>
                 )}
 
-                {/* Desktop >1000px: 2-column side-by-side; <=1000px: stacked */}
-                <div className="grid grid-cols-1 min-[1001px]:grid-cols-2 gap-5">
-                  <QuotationDetails
-                    form={form}
-                    onChange={updateField}
-                    revisionContext={contextData}
-                    revisionAmounts={revisionAmounts}
-                    onRevisionAmountChange={updateRevisionAmount}
-                    loadingContext={loadingContext}
-                    onOpenHistory={() => setHistoryOpen(true)}
-                  />
-                  <OrganizationDetails form={form} onChange={updateField} />
-                </div>
+                <AttachmentManager
+                  isOpen={uploadOpen}
+                  quotationId={contextData?.latestQuotationId}
+                  revisionId={isHistoricalView ? selectedRevisionId : undefined}
+                  attachments={attachments}
+                  readOnly={isHistoricalView}
+                  onUploaded={(att) => setAttachments((prev) => [att, ...prev])}
+                  onDeleted={(attId) => setAttachments((prev) => prev.filter((a) => a.id !== attId))}
+                />
 
-                <ClientDetails form={form} onChange={updateField} />
+                <RevisionPipeline
+                  revisions={contextData?.savedRevisions || []}
+                  draftCode={nextAllowed ? activeCode : null}
+                  draftProjectName={form.projectName || projectName}
+                  draftAmount={revisionAmounts[activeCode] || 0}
+                  selectedRevisionId={selectedRevisionId}
+                  onSelectRevision={handleSelectRevision}
+                  onSelectCurrent={handleSelectCurrent}
+                />
+
+                {loadingSnapshot && (
+                  <div className="flex items-center gap-2 text-xs text-[#70798B]">
+                    <Loader2 size={14} className="animate-spin text-[#32838C]" />
+                    <span>Loading historical revision snapshot...</span>
+                  </div>
+                )}
+
+                {isHistoricalView && (
+                  <div className="px-3.5 py-2 rounded-xl bg-[#F3FAFB] border border-[#32838C]/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-[#32838C]">
+                      Viewing historical revision: {activeForm.currentRevision} (Read-only)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleSelectCurrent}
+                      className="px-2.5 py-1 rounded-md bg-[#32838C] text-white font-semibold cursor-pointer"
+                    >
+                      Return to Current Draft
+                    </button>
+                  </div>
+                )}
+
+                {/* Desktop >1000px: 2-column side-by-side; <=1000px: stacked */}
+                <fieldset disabled={isHistoricalView} className="space-y-4">
+                  <div className="grid grid-cols-1 min-[1001px]:grid-cols-2 gap-5">
+                    <QuotationDetails
+                      form={activeForm}
+                      onChange={updateField}
+                      revisionContext={contextData}
+                      revisionAmounts={activeAmounts}
+                      onRevisionAmountChange={updateRevisionAmount}
+                      loadingContext={loadingContext}
+                      onOpenHistory={() => setHistoryOpen(true)}
+                    />
+                    <OrganizationDetails form={activeForm} onChange={updateField} />
+                  </div>
+
+                  <ClientDetails form={activeForm} onChange={updateField} />
+                </fieldset>
               </form>
             )}
           </div>
@@ -247,10 +354,7 @@ export const QuotationModal = ({
           {mode === 'create' && (
             <QuotationFooter
               amountDisplay={displayTotal}
-              currency={form.currency}
-              saving={saving}
-              isRevision={hasExisting && nextAllowed}
-              onCancel={onClose}
+              currency={activeForm.currency}
             />
           )}
         </div>

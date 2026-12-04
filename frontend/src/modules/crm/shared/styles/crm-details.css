@@ -1,0 +1,56 @@
+/* Shared Compact Two-Column CRM Details Workspace */
+.crm-details-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  gap: 12px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+.crm-details-primary,
+.crm-details-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
+}
+
+/* Guarantee every section inside the left column has identical width */
+.crm-details-primary > *,
+.crm-details-sidebar > * {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.crm-deal-combined-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+/* Tablet: 768px - 1199px */
+@media (max-width: 1199px) {
+  .crm-details-layout {
+    grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
+    gap: 10px;
+  }
+}
+
+/* Mobile: Below 768px */
+@media (max-width: 767px) {
+  .crm-details-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* On mobile, show Quick Actions & Activity right after pipeline/summary, or stack cleanly */
+  .crm-details-sidebar {
+    order: -1;
+  }
+
+  .crm-deal-combined-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

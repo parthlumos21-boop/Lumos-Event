@@ -1,4 +1,5 @@
 import React from 'react';
+import { MessageSquare } from 'lucide-react';
 import Table from '../../../../components/common/Table';
 import { formatCRMDate, formatCurrencyINR, getStageInfo } from '../../shared/constants/crmOptions';
 
@@ -6,16 +7,25 @@ export const AccountTable = ({
   items = [],
   loading = false,
   role = 'admin',
-  onViewAccount
+  onViewAccount,
+  onAddRemark
 }) => {
   const columns = [
     {
       key: 'accountNumber',
-      label: 'Account ID',
+      label: 'Account Number',
       render: (row) => (
-        <span className="font-mono font-bold text-[#31747d] whitespace-nowrap">
-          {row.accountNumber || '-'}
-        </span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onViewAccount?.(row._id || row.id);
+          }}
+          className="inline-flex items-center justify-center min-w-[64px] px-3 py-1 rounded-md bg-[#31747d] hover:bg-[#275e65] text-white font-mono font-bold text-[11px] shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+          title="View Account Details"
+        >
+          {row.accountNumber || row.accountNo || '-'}
+        </button>
       )
     },
     {
@@ -87,6 +97,26 @@ export const AccountTable = ({
         <span className="text-gray-500 whitespace-nowrap font-mono text-[11px]">
           {formatCRMDate(row.createdAt)}
         </span>
+      )
+    },
+    {
+      key: 'remarkAction',
+      label: 'Remark',
+      filterable: false,
+      sortable: false,
+      render: (row) => (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onAddRemark?.(row);
+          }}
+          className="px-2.5 py-1 rounded-lg bg-[#31747d]/10 text-[#31747d] hover:bg-[#31747d] hover:text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+          title="Add Notes / Remarks"
+        >
+          <MessageSquare size={12} />
+          <span>Remark</span>
+        </button>
       )
     }
   ];

@@ -4,16 +4,26 @@ import { Plus, Search } from 'lucide-react';
 import CRMHeader from '../../shared/components/CRMHeader';
 import DealTable from '../components/DealTable';
 import dealApi from '../services/dealApi';
+import dealService from '../../../deals/services/dealService';
+import usePermissions from '../../../../shared/hooks/usePermissions';
+import { PERMISSIONS } from '../../../../shared/constants/permissions';
+import ReassignDealModal from '../../../deals/modals/ReassignDealModal';
+import DealChangeStatusModal from '../../../deals/modals/DealChangeStatusModal';
+import AddDealReminderModal from '../../../deals/modals/AddDealReminderModal';
 
 export const DealList = ({ portal = 'admin', onlyMine = false }) => {
   const navigate = useNavigate();
   const base = portal === 'admin' ? '/admin/crm' : '/user/crm';
+  const { can } = usePermissions();
 
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
+  const [reassignDeal, setReassignDeal] = useState(null);
+  const [statusDeal, setStatusDeal] = useState(null);
+  const [reminderDeal, setReminderDeal] = useState(null);
 
   const fetchDeals = useCallback(async () => {
     setLoading(true);
@@ -72,10 +82,41 @@ export const DealList = ({ portal = 'admin', onlyMine = false }) => {
         <DealTable
           items={items}
           loading={loading}
-          role={portal === 'admin' ? 'admin' : 'user'}
+          role={portal === 'admin' ? 'admin' : 'employee'}
+          showDealType={onlyMine}
+          canReassign={can(PERMISSIONS.DEALS_REASSIGN)}
+          canDelete={can(PERMISSIONS.DEALS_DELETE)}
           onViewDeal={(id) => navigate(`${base}/deals/${id}`)}
+          onAddReminder={(deal) => setReminderDeal(deal)}
+          onChangeStatus={(deal) => setStatusDeal(deal)}
+          onGenerateQuotation={(id) => navigate(`${base}/deals/${id}?action=quotation`)}
+          onReassignDeal={(deal) => setReassignDeal(deal)}
+          onDeleteDeal={async (deal, id) => {
+            if (!window.confirm(`Delete deal ${deal?.dealNumber || ''}?`)) return;
+            await dealService.deleteDeal(id);
+            fetchDeals();
+          }}
         />
       </div>
+
+      <ReassignDealModal
+        isOpen={Boolean(reassignDeal)}
+        deal={reassignDeal}
+        onClose={() => setReassignDeal(null)}
+        onReassigned={fetchDeals}
+      />
+      <DealChangeStatusModal
+        isOpen={Boolean(statusDeal)}
+        deal={statusDeal}
+        onClose={() => setStatusDeal(null)}
+        onUpdated={fetchDeals}
+      />
+      <AddDealReminderModal
+        isOpen={Boolean(reminderDeal)}
+        deal={reminderDeal}
+        onClose={() => setReminderDeal(null)}
+        onAdded={fetchDeals}
+      />
     </div>
   );
 };

@@ -4,6 +4,8 @@ import { Plus, Search } from 'lucide-react';
 import CRMHeader from '../../shared/components/CRMHeader';
 import AccountTable from '../components/AccountTable';
 import accountApi from '../services/accountApi';
+import crmSharedApi from '../../shared/services/crmSharedApi';
+import AddRemarksModal from '../../../../features/remarks/components/AddRemarksModal';
 
 export const AccountList = ({ portal = 'admin', onlyMine = false }) => {
   const navigate = useNavigate();
@@ -14,6 +16,12 @@ export const AccountList = ({ portal = 'admin', onlyMine = false }) => {
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
+  const [remarkAccount, setRemarkAccount] = useState(null);
+  const [userOptions, setUserOptions] = useState([]);
+
+  useEffect(() => {
+    crmSharedApi.getUserOptions().then(setUserOptions).catch(() => setUserOptions([]));
+  }, []);
 
   const fetchAccounts = useCallback(async () => {
     setLoading(true);
@@ -74,8 +82,19 @@ export const AccountList = ({ portal = 'admin', onlyMine = false }) => {
           loading={loading}
           role={portal === 'admin' ? 'admin' : 'user'}
           onViewAccount={(id) => navigate(`${base}/accounts/${id}`)}
+          onAddRemark={(row) => setRemarkAccount(row)}
         />
       </div>
+
+      <AddRemarksModal
+        isOpen={Boolean(remarkAccount)}
+        onClose={() => setRemarkAccount(null)}
+        entityType="account"
+        entityId={remarkAccount?._id}
+        entityData={remarkAccount || {}}
+        userOptions={userOptions}
+        onSuccess={fetchAccounts}
+      />
     </div>
   );
 };
