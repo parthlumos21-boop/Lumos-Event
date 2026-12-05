@@ -60,6 +60,7 @@ export const AccountDetails = ({ portal = 'admin' }) => {
   } = useAccountDetails(id);
 
   const [notesOpen, setNotesOpen] = useState(false);
+  const [notesInitialTab, setNotesInitialTab] = useState('general');
   const [quoteMode, setQuoteMode] = useState(null);
   const [reassignOpen, setReassignOpen] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
@@ -147,12 +148,14 @@ export const AccountDetails = ({ portal = 'admin' }) => {
   }
 
   return (
-    <div className="account-details-page space-y-4 pb-10 font-sans">
+    <div className="account-details-page space-y-3 pb-6 font-sans">
       {/* 1. ACCOUNT HEADER */}
       <AccountHeader
         account={account}
         onBack={() => navigate(`${base}/accounts/my`)}
         actionItems={actionItems}
+        onInlineFieldSave={handleInlineFieldSave}
+        onInlineStatusChange={updateAccountStage}
       />
 
       {error && (
@@ -167,6 +170,7 @@ export const AccountDetails = ({ portal = 'admin' }) => {
         account={account}
         updatingStatus={updatingStage}
         onInlineStatusChange={updateAccountStage}
+        onInlineFieldSave={handleInlineFieldSave}
       />
 
       <AccountStageTracker
@@ -179,13 +183,16 @@ export const AccountDetails = ({ portal = 'admin' }) => {
       <DetailsWorkspace
         primaryContent={
           <>
-            <CustomerProjectInformation account={account} onSaveField={handleInlineFieldSave} />
+            <CustomerProjectInformation
+              account={account}
+              linkedDeals={linkedDeals}
+              onViewDeal={(dealId) => navigate(`${base}/deals/${dealId}`)}
+              onSaveField={handleInlineFieldSave}
+            />
             <ContactAddress account={account} onSaveField={handleInlineFieldSave} />
             <AdditionalInformation
               account={account}
-              linkedDeals={linkedDeals}
               onSaveField={handleInlineFieldSave}
-              onViewDeal={(dealId) => navigate(`${base}/deals/${dealId}`)}
             />
           </>
         }
@@ -193,8 +200,14 @@ export const AccountDetails = ({ portal = 'admin' }) => {
           <>
             <QuickActions
               onEmail={() => setMailOpen(true)}
-              onCallLog={() => setNotesOpen(true)}
-              onAddRemark={() => setNotesOpen(true)}
+              onCallLog={() => {
+                setNotesInitialTab('call-log');
+                setNotesOpen(true);
+              }}
+              onAddRemark={() => {
+                setNotesInitialTab('general');
+                setNotesOpen(true);
+              }}
               onReminder={() => setReminderOpen(true)}
               onStatus={() => setStatusModalOpen(true)}
               onDocuments={() => setQuoteMode('view')}
@@ -225,6 +238,7 @@ export const AccountDetails = ({ portal = 'admin' }) => {
       {/* Existing Modals */}
       <AddRemarksModal
         isOpen={notesOpen}
+        initialCategory={notesInitialTab}
         onClose={() => setNotesOpen(false)}
         entityType="account"
         entityId={id}

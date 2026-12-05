@@ -1,87 +1,102 @@
-/* Scoped responsive layout for Account Details page */
+/* Scoped compact, responsive layout for Account Details dashboard */
+:root {
+  --page-padding: 16px;
+  --section-padding: 14px;
+  --section-gap: 12px;
+  --card-gap: 8px;
+  --field-gap: 9px;
+  --card-radius: 10px;
+  --primary-color: #32838C;
+  --border-color: #E1E7EF;
+  --background-color: #FFFFFF;
+  --muted-background: #F7F8FA;
+  --heading-color: #172033;
+  --muted-text: #8491A5;
+}
+
 .account-details-page {
   width: 100%;
   max-width: 1440px;
   margin: 0 auto;
 }
 
-.account-metadata-grid {
+/* Unified 7-column compact summary strip */
+.account-summary-strip {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 10px;
+  background: var(--background-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--card-radius);
+  overflow: hidden;
 }
 
-/* ROW 1: Contact & Address (50%) | Quick Actions + Activity & Updates (50%) */
-.account-row1-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-.account-row1-right {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+.account-summary-cell {
+  padding: 8px 11px;
+  border-right: 1px solid var(--border-color);
   min-width: 0;
+}
+
+.account-summary-cell:last-child {
+  border-right: none;
 }
 
 .account-contact-inner-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 14px;
 }
 
 .account-quick-actions-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--card-gap);
 }
 
-/* ROW 2: Customer Information | Project / Product Information */
 .account-customer-project-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  gap: 14px;
 }
 
-/* ROW 3: Additional Information (2 columns on desktop, 1 on mobile) */
+/* Additional Information: 3 columns on desktop, 2 on tablet, 1-2 on mobile */
 .account-additional-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--field-gap) 14px;
 }
 
-/* Laptop / Small Desktop: 1024px - 1279px */
-@media (max-width: 1279px) {
-  .account-metadata-grid {
+/* Laptop / Tablet: 768px - 1199px */
+@media (max-width: 1199px) {
+  .account-summary-strip {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .account-summary-cell {
+    border-bottom: 1px solid var(--border-color);
   }
 
   .account-quick-actions-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
 
-/* Tablet: 768px - 1023px */
-@media (max-width: 1023px) {
-  .account-row1-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .account-additional-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 /* Mobile: Below 768px */
 @media (max-width: 767px) {
-  .account-metadata-grid {
+  .account-summary-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .account-contact-inner-grid,
-  .account-customer-project-grid,
-  .account-additional-grid {
+  .account-customer-project-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 
+  .account-additional-grid,
   .account-quick-actions-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -89,12 +104,7 @@
 
 /* Small Mobile: Below 420px */
 @media (max-width: 419px) {
-  .account-details-page {
-    font-size: 12px;
-  }
-
-  .account-metadata-grid,
-  .account-quick-actions-grid {
-    gap: 8px;
+  .account-additional-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

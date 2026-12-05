@@ -6,9 +6,15 @@ import AccountQuotationsPage from './AccountQuotationsPage';
 import DealQuotationsPage from './DealQuotationsPage';
 import '../styles/quotations.css';
 
-export const QuotationsPage = () => {
+export const QuotationsPage = ({ defaultTab = null }) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'deal' ? 'deal' : 'account';
+  const paramTab = searchParams.get('tab');
+  const activeTab =
+    paramTab === 'deal' || paramTab === 'account'
+      ? paramTab
+      : defaultTab === 'deal'
+        ? 'deal'
+        : 'account';
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortDir, setSortDir] = useState('desc');
   const [page, setPage] = useState(Number(searchParams.get('page')) || 1);

@@ -76,6 +76,34 @@ export const quotationApi = {
   async deleteAttachment(quotationId, attachmentId) {
     const res = await axiosClient.delete(`/quotations/${quotationId}/attachments/${attachmentId}`);
     return res.data;
+  },
+
+  async getById(id) {
+    const res = await axiosClient.get(`/quotations/${id}`);
+    return res.data?.data;
+  },
+
+  async clone(id) {
+    const res = await axiosClient.post(`/quotations/${id}/clone`);
+    return res.data?.data;
+  },
+
+  async remove(id) {
+    const res = await axiosClient.delete(`/quotations/${id}`);
+    return res.data;
+  },
+
+  async downloadPdf(id, quotationNumber = 'quotation') {
+    const res = await axiosClient.get(`/quotations/${id}/pdf`, { responseType: 'blob' });
+    const blob = new Blob([res.data], { type: 'application/pdf' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${String(quotationNumber || id).replace(/\//g, '-')}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
   }
 };
 

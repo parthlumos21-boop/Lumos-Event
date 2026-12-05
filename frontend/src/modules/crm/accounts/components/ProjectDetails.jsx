@@ -97,7 +97,7 @@ export const ProjectDetails = ({ values, onChange, errors = {}, userOptions = []
 
         <div>
           <label className="block font-semibold text-gray-700 mb-1">
-            Expected Closure Date <span className="text-red-500">*</span>
+            Expected Closure Date
           </label>
           <input
             type="date"
@@ -152,24 +152,34 @@ export const ProjectDetails = ({ values, onChange, errors = {}, userOptions = []
         <div>
           <div className="flex items-center justify-between mb-1">
             <label className="block font-semibold text-gray-700">Probability (%)</label>
-            <span className="text-[11px] font-mono font-bold text-[#31747d]">
+            <span className="text-[11px] font-mono font-bold text-[#31747d] bg-[#31747d]/10 px-2 py-0.5 rounded-full">
               {Math.max(0, Math.min(100, Number(values.probability) || 0))}%
             </span>
           </div>
-          <input
-            type="number"
-            min={0}
-            max={100}
-            value={values.probability || ''}
-            onChange={(e) => onChange('probability', e.target.value)}
-            placeholder="0 - 100"
-            className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[#31747d] focus:outline-none"
-          />
-          <div className="mt-1.5 h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-[#31747d] rounded-full transition-all duration-200"
-              style={{ width: `${Math.max(0, Math.min(100, Number(values.probability) || 0))}%` }}
+          <div className="px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl">
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.max(0, Math.min(100, Number(values.probability) || 0))}
+              onChange={(e) => onChange('probability', Number(e.target.value))}
+              aria-label="Probability (%)"
+              className="w-full h-2 rounded-lg appearance-none cursor-pointer accent-[#31747d]"
+              style={{
+                background: `linear-gradient(to right, #31747d 0%, #31747d ${Math.max(
+                  0,
+                  Math.min(100, Number(values.probability) || 0)
+                )}%, #E5E7EB ${Math.max(0, Math.min(100, Number(values.probability) || 0))}%, #E5E7EB 100%)`
+              }}
             />
+            <div className="flex justify-between text-[10px] font-mono text-gray-400 mt-1">
+              <span>0%</span>
+              <span>25%</span>
+              <span>50%</span>
+              <span>75%</span>
+              <span>100%</span>
+            </div>
           </div>
         </div>
 

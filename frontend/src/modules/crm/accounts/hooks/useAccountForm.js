@@ -126,7 +126,6 @@ export const useAccountForm = () => {
     requireField('projectName', 'Project Name');
     requireField('dealType', 'Deal Type');
     requireField('dealOwner', 'Deal Owner');
-    requireField('expectedClosureDate', 'Expected Closure Date');
     requireField('productCategory', 'Product Category');
 
     setErrors(nextErrors);

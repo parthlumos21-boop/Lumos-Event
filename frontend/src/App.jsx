@@ -52,6 +52,7 @@ const ReassignDealPage = lazy(() => import('./modules/deals/pages/ReassignDealPa
 const QuotationsPage = lazy(() => import('./features/quotations/pages/QuotationsPage'));
 const AccountRevisionHistoryPage = lazy(() => import('./features/quotations/pages/revisions/AccountRevisionHistoryPage'));
 const DealRevisionHistoryPage = lazy(() => import('./features/quotations/pages/revisions/DealRevisionHistoryPage'));
+const QuotationViewerPage = lazy(() => import('./shared/quotations/pages/QuotationViewerPage'));
 
 const NonAdminSalesLayout = () => {
   const { user } = useAuth();
@@ -183,6 +184,10 @@ function App() {
               path="sales/quotations/deal/:quotationId/revisions"
               element={withCRMSuspense(<DealRevisionHistoryPage />)}
             />
+            <Route path="quotations/accounts" element={withCRMSuspense(<QuotationsPage defaultTab="account" />)} />
+            <Route path="quotations/accounts/view" element={withCRMSuspense(<QuotationViewerPage contextType="account" />)} />
+            <Route path="quotations/deals" element={withCRMSuspense(<QuotationsPage defaultTab="deal" />)} />
+            <Route path="quotations/deals/view" element={withCRMSuspense(<QuotationViewerPage contextType="deal" />)} />
           </Route>
 
           {/* Admin Sales Quotations & Separate Revision History Routes */}
@@ -223,6 +228,36 @@ function App() {
               path="quotations/deal/:quotationId/revisions"
               element={withCRMSuspense(<DealRevisionHistoryPage />)}
             />
+          </Route>
+
+          {/* Admin Isolated Account & Deal Quotations + Viewer Routes */}
+          <Route
+            path="/admin/quotations"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <AdminLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="accounts" element={withCRMSuspense(<QuotationsPage defaultTab="account" />)} />
+            <Route path="accounts/view" element={withCRMSuspense(<QuotationViewerPage contextType="account" />)} />
+            <Route path="deals" element={withCRMSuspense(<QuotationsPage defaultTab="deal" />)} />
+            <Route path="deals/view" element={withCRMSuspense(<QuotationViewerPage contextType="deal" />)} />
+          </Route>
+
+          {/* Normal User (Employee) Isolated Account & Deal Quotations + Viewer Routes */}
+          <Route
+            path="/quotations"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'employee', 'user']}>
+                <NonAdminSalesLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="accounts" element={withCRMSuspense(<QuotationsPage defaultTab="account" />)} />
+            <Route path="accounts/view" element={withCRMSuspense(<QuotationViewerPage contextType="account" />)} />
+            <Route path="deals" element={withCRMSuspense(<QuotationsPage defaultTab="deal" />)} />
+            <Route path="deals/view" element={withCRMSuspense(<QuotationViewerPage contextType="deal" />)} />
           </Route>
 
           {/* Normal User Isolated Accounts & Deals Routes */}

@@ -33,7 +33,13 @@ const Table = ({
   onUpdate,
   onDelete,
   onRowDoubleClick,
-  headerRowClassName = ''
+  headerRowClassName = '',
+  showRowNumber = true,
+  externalFiltersCount = 0,
+  onClearExternalFilters,
+  onFilterOpenChange,
+  renderFilterPopup,
+  toolbarBeforeDatesSlot = null
 }) => {
   // Column-wise search filters state
   const [columnFilters, setColumnFilters] = useState({});
@@ -192,6 +198,9 @@ const Table = ({
 
   // Total active filter count
   const activeFiltersCount = useMemo(() => {
+    if (renderFilterPopup) {
+      return externalFiltersCount;
+    }
     if (type === 'appointments') {
       let count = 0;
       if (appointmentFilters.reference?.length > 0) count++;
@@ -209,11 +218,13 @@ const Table = ({
     if (selectedFollowUp.length > 0) count++;
     if (dateRange.preset !== 'all' || (dateRange.from && dateRange.to)) count++;
     return count;
-  }, [type, appointmentFilters, selectedRelationships, selectedInterests, selectedRatings, selectedFollowUp, dateRange]);
+  }, [renderFilterPopup, externalFiltersCount, type, appointmentFilters, selectedRelationships, selectedInterests, selectedRatings, selectedFollowUp, dateRange]);
 
   const clearAllFilters = () => {
     setColumnFilters({});
-    if (type === 'appointments') {
+    if (renderFilterPopup) {
+      onClearExternalFilters?.();
+    } else if (type === 'appointments') {
       setAppointmentFilters({ reference: [], status: [], date: [], time: [] });
     } else {
       setSelectedRelationships([]);
@@ -478,8 +489,9 @@ const Table = ({
               )}
             </div>
 
-            {/* Right: Date Filter, Advanced Filters & Total Records Pill (Position strictly preserved) */}
+            {/* Right: View Selector, Date Filter, Advanced Filters & Total Records Pill (Position strictly preserved) */}
             <div className="flex items-center flex-wrap gap-2.5 ml-auto">
+              {toolbarBeforeDatesSlot}
               {/* Date Filter Popover */}
               <div className="relative" ref={dateRef}>
                 <button
@@ -600,7 +612,11 @@ const Table = ({
               <div className="relative" ref={filterRef}>
                 <button
                   type="button"
-                  onClick={() => setIsFilterOpen(!isFilterOpen)}
+                  onClick={() => {
+                    const next = !isFilterOpen;
+                    setIsFilterOpen(next);
+                    onFilterOpenChange?.(next);
+                  }}
                   className={clsx(
                     'inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-semibold border transition-all cursor-pointer',
                     activeFiltersCount > 0
@@ -620,7 +636,15 @@ const Table = ({
                 </button>
 
                 {isFilterOpen && (
-                  type === 'appointments' ? (
+                  renderFilterPopup ? (
+                    renderFilterPopup({
+                      isOpen: isFilterOpen,
+                      onClose: () => {
+                        setIsFilterOpen(false);
+                        onFilterOpenChange?.(false);
+                      }
+                    })
+                  ) : type === 'appointments' ? (
                     <AppointmentAdvancedFilters
                       isOpen={isFilterOpen}
                       onClose={() => setIsFilterOpen(false)}
@@ -968,7 +992,7 @@ const Table = ({
               </th>
 
               {/* No. */}
-              <th className="w-12 px-2 py-3 text-center font-mono">No.</th>
+              {showRowNumber && <th className="w-12 px-2 py-3 text-center font-mono">No.</th>}
 
               {/* Dynamic Columns */}
               {columns.map((col) => (
@@ -1002,7 +1026,7 @@ const Table = ({
               {/* Checkbox spacer */}
               <th className="px-3.5 py-1.5 text-center" />
               {/* No. spacer */}
-              <th className="px-2 py-1.5 text-center" />
+              {showRowNumber && <th className="px-2 py-1.5 text-center" />}
 
               {/* Dynamic Column Search Inputs */}
               {columns.map((col) => (
@@ -1055,7 +1079,7 @@ const Table = ({
             {paginatedData.length === 0 ? (
               <tr>
                 <td
-                  colSpan={columns.length + 3}
+                  colSpan={columns.length + (showRowNumber ? 3 : 2)}
                   className="px-6 py-14 text-center text-gray-500"
                 >
                   <div className="flex flex-col items-center justify-center gap-2">
@@ -1108,9 +1132,11 @@ const Table = ({
                     </td>
 
                     {/* Serial No. */}
-                    <td className="w-12 px-2 py-3 text-center font-mono font-medium text-gray-400 text-xs">
-                      {serialNo}
-                    </td>
+                    {showRowNumber && (
+                      <td className="w-12 px-2 py-3 text-center font-mono font-medium text-gray-400 text-xs">
+                        {serialNo}
+                      </td>
+                    )}
 
                     {/* Dynamic Columns Data */}
                     {columns.map((col) => (

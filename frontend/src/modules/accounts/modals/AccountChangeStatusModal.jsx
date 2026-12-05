@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import BaseModal from '../../../shared/modals/BaseModal';
+import SearchableDropdown from '../../../modules/crm/shared/components/SearchableDropdown';
 import {
   ACCOUNT_STATUS_OPTIONS,
   CUSTOMER_CLASSIFICATION_OPTIONS,
@@ -23,9 +24,7 @@ export const AccountChangeStatusModal = ({
   const [gstin, setGstin] = useState('');
   const [jobNo, setJobNo] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [savingPoOnly, setSavingPoOnly] = useState(false);
   const [error, setError] = useState('');
-  const [poSuccess, setPoSuccess] = useState('');
 
   useEffect(() => {
     if (!isOpen || !account) return;
@@ -38,30 +37,11 @@ export const AccountChangeStatusModal = ({
     setGstin(account.gstin || '');
     setJobNo(account.jobNo || '');
     setError('');
-    setPoSuccess('');
-  }, [isOpen, account]);
+  }, [isOpen, account, initialStatus]);
 
   const accountId = account?.id || account?._id;
-
-  const handleSavePoValueOnly = async () => {
-    const numericPo = Number(poValue);
-    if (!numericPo || numericPo <= 0) {
-      setError('Please enter a valid PO Value greater than 0.');
-      return;
-    }
-    setSavingPoOnly(true);
-    setError('');
-    setPoSuccess('');
-    try {
-      await accountService.savePoValue(accountId, numericPo);
-      setPoSuccess('PO Value saved.');
-      onUpdated?.();
-    } catch (err) {
-      setError(err?.response?.data?.message || 'Failed to save PO Value.');
-    } finally {
-      setSavingPoOnly(false);
-    }
-  };
+  const accountName = account?.accountName || account?.companyCustomerName || '-';
+  const projectName = account?.projectName || '-';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -76,13 +56,12 @@ export const AccountChangeStatusModal = ({
       return;
     }
     if (status === 'convert_to_po' && (!Number(poValue) || Number(poValue) <= 0)) {
-      setError('PO Value is mandatory and must be greater than 0.');
+      setError('PO Value (₹) is mandatory and must be greater than 0.');
       return;
     }
 
     setSubmitting(true);
     setError('');
-    setPoSuccess('');
     try {
       await accountService.changeStatus(accountId, {
         status,
@@ -103,211 +82,183 @@ export const AccountChangeStatusModal = ({
     }
   };
 
+  const subtitle = (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-gray-500 leading-snug">
+      <span>
+        Account No.{' '}
+        <span className="font-semibold text-[#31747d]">{account?.accountNumber || '-'}</span>
+      </span>
+      <span className="text-gray-300">|</span>
+      <span>
+        Account Name: <span className="font-medium text-gray-800">{accountName}</span>
+      </span>
+      <span className="text-gray-300">|</span>
+      <span>
+        Project: <span className="font-medium text-gray-800">{projectName}</span>
+      </span>
+    </p>
+  );
+
   return (
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
       title="Change Account Status"
-      subtitle={account?.accountNumber ? `Account No: ${account.accountNumber}` : ''}
-      maxWidth="max-w-xl"
+      subtitle={subtitle}
+      maxWidth="max-w-[640px]"
     >
-      <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+      <form onSubmit={handleSubmit} className="space-y-3 text-xs">
         {error && (
-          <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700">{error}</div>
-        )}
-        {poSuccess && (
-          <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700">
-            {poSuccess}
+          <div className="p-2.5 rounded-[8px] bg-red-50 border border-red-200 text-red-700 text-[12px]">
+            {error}
           </div>
         )}
 
-        {/* A. Read-only Account Summary */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-gray-50 border border-gray-200">
+        {/* STATUS UPDATE */}
+        <div className="space-y-2">
+          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+            Status Update
+          </h3>
+
           <div>
-            <span className="block text-[10px] font-bold uppercase text-gray-400">Account Name</span>
-            <span className="font-semibold text-gray-800 break-words">
-              {account?.accountName || account?.name || '-'}
-            </span>
+            <label className="block text-[12px] font-medium text-gray-700 mb-1">
+              Account Status <span className="text-red-500">*</span>
+            </label>
+            <SearchableDropdown
+              value={status}
+              options={ACCOUNT_STATUS_OPTIONS}
+              placeholder="Select status..."
+              onChange={(val) => setStatus(val)}
+            />
           </div>
-          <div>
-            <span className="block text-[10px] font-bold uppercase text-gray-400">Account No.</span>
-            <span className="font-mono font-semibold text-[#31747d]">
-              {account?.accountNumber || account?.accountNo || '-'}
-            </span>
-          </div>
-          <div>
-            <span className="block text-[10px] font-bold uppercase text-gray-400">Project Name</span>
-            <span className="font-semibold text-gray-800 break-words">
-              {account?.projectName || '-'}
-            </span>
-          </div>
+
+          {status === 'rejected' && (
+            <div>
+              <label className="block text-[12px] font-medium text-gray-700 mb-1">
+                Reason For Lost <span className="text-red-500">*</span>
+              </label>
+              <SearchableDropdown
+                value={reasonForLost}
+                options={REASON_FOR_LOST_OPTIONS}
+                placeholder="Select reason..."
+                onChange={(val) => setReasonForLost(val)}
+              />
+            </div>
+          )}
         </div>
 
-        {/* B. Account Status */}
-        <div>
-          <label className="block font-semibold text-gray-700 mb-1">Account Status *</label>
-          <select
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setError('');
-            }}
-            className="w-full h-9 px-3 border border-gray-200 rounded-lg bg-white text-gray-800 focus:border-[#31747d] focus:outline-none"
-          >
-            {ACCOUNT_STATUS_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        {/* PURCHASE ORDER INFORMATION */}
+        {status === 'convert_to_po' && (
+          <>
+            <hr className="border-gray-200" />
+            <div className="space-y-2.5">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+                Purchase Order Information
+              </h3>
 
-        {/* C. Reason For Lost */}
-        {status === 'rejected' && (
-          <div>
-            <label className="block font-semibold text-gray-700 mb-1">Reason For Lost *</label>
-            <select
-              value={reasonForLost}
-              onChange={(e) => setReasonForLost(e.target.value)}
-              className="w-full h-9 px-3 border border-gray-200 rounded-lg bg-white text-gray-800 focus:border-[#31747d] focus:outline-none"
-            >
-              <option value="">Select Reason For Lost...</option>
-              {REASON_FOR_LOST_OPTIONS.map((reason) => (
-                <option key={reason} value={reason}>
-                  {reason}
-                </option>
-              ))}
-            </select>
-          </div>
+              <div>
+                <label className="block text-[12px] font-medium text-gray-700 mb-1">
+                  PO Value (₹) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={poValue}
+                  onChange={(e) => setPoValue(e.target.value)}
+                  placeholder="Enter PO Value..."
+                  className="w-full h-[38px] px-3 border border-gray-200 rounded-[8px] text-[13px] text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#31747d]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[12px] font-medium text-gray-700 mb-1">
+                    Status as per Order Received
+                  </label>
+                  <SearchableDropdown
+                    value={orderReceivedStatus}
+                    options={CUSTOMER_CLASSIFICATION_OPTIONS}
+                    onChange={(val) => setOrderReceivedStatus(val)}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-gray-700 mb-1">
+                    Status as per Quotation Given
+                  </label>
+                  <SearchableDropdown
+                    value={quotationGivenStatus}
+                    options={CUSTOMER_CLASSIFICATION_OPTIONS}
+                    onChange={(val) => setQuotationGivenStatus(val)}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[12px] font-medium text-gray-700 mb-1">GSTIN</label>
+                  <input
+                    type="text"
+                    value={gstin}
+                    onChange={(e) => setGstin(e.target.value)}
+                    placeholder="Enter GSTIN..."
+                    className="w-full h-[38px] px-3 border border-gray-200 rounded-[8px] text-[13px] text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#31747d]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-gray-700 mb-1">Job No.</label>
+                  <input
+                    type="text"
+                    value={jobNo}
+                    onChange={(e) => setJobNo(e.target.value)}
+                    placeholder="Enter Job No..."
+                    className="w-full h-[38px] px-3 border border-gray-200 rounded-[8px] text-[13px] text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#31747d]"
+                  />
+                </div>
+              </div>
+            </div>
+          </>
         )}
 
-        {/* D. Status Note */}
+        {/* STATUS NOTE (Bottom) */}
+        <hr className="border-gray-200" />
         <div>
-          <label className="block font-semibold text-gray-700 mb-1">
-            Status Note {status === 'not_quoted' ? '*' : '(Optional)'}
-          </label>
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+              Status Note {status === 'not_quoted' && <span className="text-red-500">*</span>}
+            </label>
+            <span className="text-[11px] text-gray-400">
+              Optional remarks about this status change
+            </span>
+          </div>
           <textarea
             rows={2}
             value={statusNote}
             onChange={(e) => setStatusNote(e.target.value)}
-            placeholder={
-              status === 'not_quoted'
-                ? 'Mandatory note explaining why not quoted...'
-                : 'Add status remarks...'
-            }
-            className="w-full p-2.5 border border-gray-200 rounded-lg bg-white text-gray-800 focus:border-[#31747d] focus:outline-none"
+            placeholder="Add status remarks..."
+            className="w-full min-h-[52px] p-2.5 border border-gray-200 rounded-[8px] text-[13px] text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#31747d] resize-y"
           />
         </div>
 
-        {/* E. PO Converted Details */}
-        {status === 'convert_to_po' && (
-          <div className="p-3.5 rounded-xl bg-[#31747d]/5 border border-[#31747d]/20 space-y-3">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#31747d]">
-              PO Converted Details
-            </div>
-
-            <div>
-              <label className="block font-semibold text-gray-700 mb-1">PO Value (INR) *</label>
-              <div className="flex gap-2">
-                <input
-                  type="number"
-                  min="1"
-                  step="0.01"
-                  value={poValue}
-                  onChange={(e) => setPoValue(e.target.value)}
-                  placeholder="Enter PO Value..."
-                  className="flex-1 h-9 px-3 border border-gray-200 rounded-lg bg-white text-gray-800 focus:border-[#31747d] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  disabled={savingPoOnly}
-                  onClick={handleSavePoValueOnly}
-                  className="px-3 h-9 rounded-lg border border-[#31747d] text-[#31747d] hover:bg-[#31747d] hover:text-white font-semibold transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {savingPoOnly ? 'Saving...' : 'Save PO Value'}
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">
-                  Status Of Customer As Per Order Received
-                </label>
-                <select
-                  value={orderReceivedStatus}
-                  onChange={(e) => setOrderReceivedStatus(e.target.value)}
-                  className="w-full h-9 px-3 border border-gray-200 rounded-lg bg-white text-gray-800 focus:border-[#31747d] focus:outline-none"
-                >
-                  {CUSTOMER_CLASSIFICATION_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">
-                  Status Of Customer As Per Quotation Given
-                </label>
-                <select
-                  value={quotationGivenStatus}
-                  onChange={(e) => setQuotationGivenStatus(e.target.value)}
-                  className="w-full h-9 px-3 border border-gray-200 rounded-lg bg-white text-gray-800 focus:border-[#31747d] focus:outline-none"
-                >
-                  {CUSTOMER_CLASSIFICATION_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">GSTIN</label>
-                <input
-                  type="text"
-                  value={gstin}
-                  onChange={(e) => setGstin(e.target.value)}
-                  placeholder="Enter GSTIN..."
-                  className="w-full h-9 px-3 border border-gray-200 rounded-lg bg-white text-gray-800 focus:border-[#31747d] focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1">Job No</label>
-                <input
-                  type="text"
-                  value={jobNo}
-                  onChange={(e) => setJobNo(e.target.value)}
-                  placeholder="Enter Job No..."
-                  className="w-full h-9 px-3 border border-gray-200 rounded-lg bg-white text-gray-800 focus:border-[#31747d] focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* F. Conditional Buttons */}
-        <div className="flex justify-end gap-2 pt-2">
+        {/* FOOTER */}
+        <div className="flex justify-end gap-2 pt-3 border-t border-gray-200">
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-2 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 font-semibold cursor-pointer"
+            className="px-4 h-[38px] rounded-[8px] border border-gray-200 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
           >
-            Close
+            Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="px-4 py-2 rounded-lg bg-[#31747d] text-white hover:bg-[#275e65] font-semibold disabled:opacity-50 cursor-pointer"
+            className="px-4 h-[38px] rounded-[8px] bg-[#31747d] text-[13px] font-semibold text-white hover:bg-[#275e65] disabled:opacity-60 transition-colors cursor-pointer"
           >
             {submitting
               ? 'Saving...'
               : status === 'convert_to_po'
-                ? 'Convert To PO'
-                : 'Save'}
+                ? 'Convert'
+                : 'Update Status'}
           </button>
         </div>
       </form>

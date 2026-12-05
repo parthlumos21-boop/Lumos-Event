@@ -1,0 +1,175 @@
+import {
+  Briefcase,
+  Calendar,
+  CalendarRange,
+  FileText,
+  Handshake,
+  LayoutDashboard,
+  QrCode,
+  Search,
+  UserCheck,
+  UserPlus,
+  Users
+} from 'lucide-react';
+
+export function getAdminSidebarConfig() {
+  return [
+    {
+      id: 'overview',
+      title: 'Overview',
+      items: [
+        {
+          id: 'dashboard',
+          label: 'Dashboard',
+          icon: LayoutDashboard,
+          to: '/admin/dashboard',
+          type: 'link'
+        },
+        {
+          id: 'employees',
+          label: 'Employees',
+          icon: UserCheck,
+          to: '/admin/employees',
+          matchPrefix: '/admin/employees',
+          type: 'link'
+        },
+        {
+          id: 'appointment',
+          label: 'Appointment',
+          icon: Calendar,
+          type: 'group',
+          matchPrefixes: ['/admin/appointment'],
+          children: [
+            { id: 'add-appointment', label: 'Add Appointment', to: '/admin/appointmentform' },
+            { id: 'appointments', label: 'Appointments', to: '/admin/appointments' }
+          ]
+        },
+        {
+          id: 'event',
+          label: 'Event',
+          icon: CalendarRange,
+          type: 'group',
+          matchPrefixes: ['/admin/guests', '/admin/form'],
+          children: [
+            { id: 'guests', label: 'Guests', icon: Users, to: '/admin/guests', matchPrefix: '/admin/guests' },
+            { id: 'experience-form', label: 'Experience Form', icon: FileText, to: '/admin/form', matchPrefix: '/admin/form' }
+          ]
+        },
+        {
+          id: 'sales-crm',
+          label: 'Sales CRM',
+          icon: Briefcase,
+          type: 'group',
+          matchPrefixes: ['/admin/crm', '/admin/sales/quotations', '/admin/quotations'],
+          children: [
+            { id: 'add-account', label: 'Add Account', icon: UserPlus, to: '/admin/crm/accounts/new' },
+            { id: 'my-accounts', label: 'My Accounts', icon: Users, to: '/admin/crm/accounts/my' },
+            { id: 'search-accounts', label: 'Search Accounts', icon: Search, to: '/admin/crm/accounts/search' },
+            { id: 'my-deals', label: 'My Deals', icon: Handshake, to: '/admin/crm/deals/my' },
+            { id: 'search-deals', label: 'Search Deals', icon: Search, to: '/admin/crm/deals/search' },
+            {
+              id: 'quotations',
+              label: 'Quotations',
+              icon: FileText,
+              type: 'nested',
+              matchPrefixes: ['/admin/sales/quotations', '/admin/quotations'],
+              children: [
+                { id: 'view-quotations', label: 'View Quotations', to: '/admin/sales/quotations' }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'tools',
+      title: 'Tools',
+      items: [
+        {
+          id: 'qr-code',
+          label: 'Permanent QR Code',
+          icon: QrCode,
+          type: 'action',
+          actionKey: 'qr'
+        }
+      ]
+    }
+  ];
+}
+
+export function getUserSidebarConfig() {
+  return [
+    {
+      id: 'overview',
+      title: 'Overview',
+      items: [
+        {
+          id: 'dashboard',
+          label: 'Dashboard',
+          icon: LayoutDashboard,
+          to: '/users/dashboard',
+          type: 'link'
+        },
+        {
+          id: 'appointment',
+          label: 'Appointment',
+          icon: Calendar,
+          type: 'group',
+          matchPrefixes: ['/user/appointment', '/users/appointment'],
+          children: [
+            { id: 'add-appointment', label: 'Add Appointment', to: '/user/appointmentform' },
+            { id: 'appointments', label: 'Appointments', to: '/user/appointments' }
+          ]
+        },
+        {
+          id: 'event',
+          label: 'Event',
+          icon: CalendarRange,
+          type: 'group',
+          matchPrefixes: ['/users/all', '/users/guests', '/users/form'],
+          children: [
+            { id: 'guests', label: 'Guests', icon: Users, to: '/users/all', matchPrefix: '/users/guests' },
+            { id: 'experience-form', label: 'Experience Form', icon: FileText, to: '/users/form', matchPrefix: '/users/form' }
+          ]
+        },
+        {
+          id: 'sales-crm',
+          label: 'Sales CRM',
+          icon: Briefcase,
+          type: 'group',
+          matchPrefixes: ['/user/crm', '/sales/quotations', '/user/sales/quotations', '/user/quotations', '/quotations'],
+          children: [
+            { id: 'add-account', label: 'Add Account', icon: UserPlus, to: '/user/crm/accounts/new' },
+            { id: 'my-accounts', label: 'My Accounts', icon: Users, to: '/user/crm/accounts/my' },
+            { id: 'search-accounts', label: 'Search Accounts', icon: Search, to: '/user/crm/accounts/search' },
+            { id: 'my-deals', label: 'My Deals', icon: Handshake, to: '/user/crm/deals/my' },
+            { id: 'search-deals', label: 'Search Deals', icon: Search, to: '/user/crm/deals/search' },
+            {
+              id: 'quotations',
+              label: 'Quotations',
+              icon: FileText,
+              type: 'nested',
+              matchPrefixes: ['/sales/quotations', '/user/sales/quotations', '/user/quotations', '/quotations'],
+              children: [
+                { id: 'view-quotations', label: 'View Quotations', to: '/sales/quotations' }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'tools',
+      title: 'Tools',
+      items: [
+        {
+          id: 'qr-code',
+          label: 'Permanent QR Code',
+          icon: QrCode,
+          type: 'action',
+          actionKey: 'qr'
+        }
+      ]
+    }
+  ];
+}

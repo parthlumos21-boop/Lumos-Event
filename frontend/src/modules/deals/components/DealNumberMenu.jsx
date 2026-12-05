@@ -5,9 +5,7 @@ import {
   ChevronDown,
   Eye,
   FilePlus2,
-  FolderCheck,
   RefreshCw,
-  Settings2,
   SlidersHorizontal,
   Trash2
 } from 'lucide-react';
@@ -112,32 +110,12 @@ export const DealNumberMenu = ({
               <span>View Deal</span>
             </button>
 
-            {deal?.poConverted && (
-              <button
-                type="button"
-                onClick={run(onViewConvertedDeal || onViewDeal)}
-                className="w-full px-3 py-1.5 text-left hover:bg-gray-50 flex items-center gap-2 cursor-pointer"
-              >
-                <FolderCheck size={13} className="text-emerald-600" />
-                <span>View Converted Deal</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={run(onManageDeal || onViewDeal)}
-              className="w-full px-3 py-1.5 text-left hover:bg-gray-50 flex items-center gap-2 cursor-pointer"
-            >
-              <Settings2 size={13} className="text-gray-500" />
-              <span>Manage Deal</span>
-            </button>
-
             <button
               type="button"
               onClick={run(onAddReminder)}
               className="w-full px-3 py-1.5 text-left hover:bg-gray-50 flex items-center gap-2 cursor-pointer"
             >
-              <BellPlus size={13} className="text-amber-600" />
+              <BellPlus size={13} className="text-[#31747d]" />
               <span>Add Reminder</span>
             </button>
 
@@ -146,7 +124,7 @@ export const DealNumberMenu = ({
               onClick={run(onChangeStatus)}
               className="w-full px-3 py-1.5 text-left hover:bg-gray-50 flex items-center gap-2 cursor-pointer"
             >
-              <SlidersHorizontal size={13} className="text-indigo-600" />
+              <SlidersHorizontal size={13} className="text-[#31747d]" />
               <span>Change Status</span>
             </button>
 
@@ -174,9 +152,9 @@ export const DealNumberMenu = ({
               <button
                 type="button"
                 onClick={run(onDeleteDeal)}
-                className="w-full px-3 py-1.5 text-left hover:bg-red-50 text-red-600 flex items-center gap-2 border-t border-gray-100 mt-1 pt-1.5 cursor-pointer"
+                className="w-full px-3 py-1.5 text-left hover:bg-gray-50 text-gray-700 flex items-center gap-2 border-t border-gray-100 mt-1 pt-1.5 cursor-pointer"
               >
-                <Trash2 size={13} />
+                <Trash2 size={13} className="text-[#31747d]" />
                 <span>Delete Deal</span>
               </button>
             )}

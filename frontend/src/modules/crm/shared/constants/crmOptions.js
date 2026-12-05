@@ -14,7 +14,6 @@ export const ACCOUNT_SOURCE_OPTIONS = [
   'Interior Designer',
   'Builder / Developer',
   'PMC Consultant',
-  'Website / QR Form',
   'Existing Client',
   'Other'
 ];

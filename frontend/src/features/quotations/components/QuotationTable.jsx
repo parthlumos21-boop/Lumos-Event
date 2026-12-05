@@ -4,6 +4,7 @@ import Table from '../../../components/common/Table';
 import { formatCRMDate } from '../../../modules/crm/shared/constants/crmOptions';
 import { formatQuotationCurrency } from '../utils/quotationFormatting';
 import QuotationStatusBadge from './QuotationStatusBadge';
+import QuotationActionMenu from '../../../shared/quotations/components/QuotationActionMenu';
 
 export const QuotationTable = ({
   items = [],
@@ -13,7 +14,10 @@ export const QuotationTable = ({
   busyId = '',
   onApprove,
   onReject,
-  onOpenRevisions
+  onOpenRevisions,
+  onGenerateQuotation,
+  onCloneQuotation,
+  onViewQuotation
 }) => {
   if (error) {
     return (
@@ -37,17 +41,13 @@ export const QuotationTable = ({
       key: 'quotationNumber',
       label: 'Quotation Number',
       render: (row) => (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenRevisions?.(row);
-          }}
-          className="px-2.5 py-1 rounded-lg bg-[#31747d] hover:bg-[#275e65] text-white font-mono text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-xs"
-          title="View Revision History"
-        >
-          {row.quotationNumber}
-        </button>
+        <QuotationActionMenu
+          row={row}
+          onGenerateQuotation={onGenerateQuotation}
+          onCloneQuotation={onCloneQuotation}
+          onOpenRevisions={onOpenRevisions}
+          onViewQuotation={onViewQuotation}
+        />
       )
     },
     {
@@ -159,6 +159,7 @@ export const QuotationTable = ({
         keyField="id"
         pageSize={10}
         role={role}
+        showRowNumber={false}
         onRowDoubleClick={(row) => onOpenRevisions?.(row)}
         emptyMessage={loading ? 'Loading quotations...' : 'No quotations found for this tab.'}
       />

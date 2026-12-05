@@ -58,6 +58,7 @@ export const DealDetails = ({ portal = 'admin' }) => {
   };
 
   const [notesOpen, setNotesOpen] = useState(false);
+  const [notesInitialTab, setNotesInitialTab] = useState('general');
   const [quoteMode, setQuoteMode] = useState(null);
   const [reassignOpen, setReassignOpen] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
@@ -138,6 +139,7 @@ export const DealDetails = ({ portal = 'admin' }) => {
         deal={deal}
         updatingStatus={updatingStage}
         onInlineStatusChange={updateDealStage}
+        onInlineFieldSave={handleInlineFieldSave}
       />
 
       {/* Dynamic Pipeline View (matches Account Pipeline) */}
@@ -161,8 +163,14 @@ export const DealDetails = ({ portal = 'admin' }) => {
             <QuickActions
               deal={deal}
               onEmail={() => setMailOpen(true)}
-              onCallLog={() => setNotesOpen(true)}
-              onAddRemark={() => setNotesOpen(true)}
+              onCallLog={() => {
+                setNotesInitialTab('call-log');
+                setNotesOpen(true);
+              }}
+              onAddRemark={() => {
+                setNotesInitialTab('general');
+                setNotesOpen(true);
+              }}
               onReminder={() => setReminderOpen(true)}
               onStatus={() => {
                 setStatusModalInitial(null);
@@ -200,6 +208,7 @@ export const DealDetails = ({ portal = 'admin' }) => {
       {/* Existing Modals */}
       <AddRemarksModal
         isOpen={notesOpen}
+        initialCategory={notesInitialTab}
         onClose={() => setNotesOpen(false)}
         entityType="deal"
         entityId={id}

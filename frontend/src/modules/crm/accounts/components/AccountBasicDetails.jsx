@@ -122,12 +122,21 @@ export const AccountBasicDetails = ({ values, onChange, errors = {}, userOptions
         </div>
 
         <div>
-          <label className="block font-semibold text-gray-700 mb-1">Consultant / AR Name</label>
+          <label className="block font-semibold text-gray-700 mb-1">
+            {(() => {
+              const src = values.accountSource || '';
+              if (src === 'Architect Reference') return 'Architect Name';
+              if (src === 'Interior Designer') return 'Interior Designer Name';
+              if (src === 'Builder / Developer') return 'Builder / Developer Name';
+              if (src === 'PMC Consultant') return 'PMC Consultant Name';
+              return 'Consultant / AR Name';
+            })()}
+          </label>
           <input
             type="text"
             value={values.consultantName || ''}
             onChange={(e) => onChange('consultantName', e.target.value)}
-            placeholder="Architect / Consultant name"
+            placeholder="Enter name..."
             className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[#31747d] focus:outline-none"
           />
         </div>

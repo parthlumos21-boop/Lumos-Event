@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Loader2, MessageSquare, X } from 'lucide-react';
 import useCreateRemark from '../hooks/useCreateRemark';
 import { getQuickReminderDate } from '../utils/remarkFormatting';
@@ -22,6 +22,7 @@ const INITIAL_REMINDER = {
 
 export const AddRemarksModal = ({
   isOpen = true,
+  initialCategory = 'general',
   entityType,
   entityId,
   entityData = {},
@@ -29,7 +30,7 @@ export const AddRemarksModal = ({
   onSuccess,
   onClose
 }) => {
-  const [category, setCategory] = useState('general');
+  const [category, setCategory] = useState(initialCategory);
   const [content, setContent] = useState('');
   const [startTime, setStartTime] = useState('10:00');
   const [endTime, setEndTime] = useState('10:15');
@@ -37,6 +38,13 @@ export const AddRemarksModal = ({
   const [reminder, setReminder] = useState(INITIAL_REMINDER);
 
   const { createRemark, saving, error, setError } = useCreateRemark();
+
+  useEffect(() => {
+    if (isOpen) {
+      setCategory(initialCategory || 'general');
+      setError('');
+    }
+  }, [isOpen, initialCategory, setError]);
 
   if (!isOpen) return null;
 

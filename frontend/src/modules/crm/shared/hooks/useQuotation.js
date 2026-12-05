@@ -62,9 +62,10 @@ export const useQuotation = ({ isOpen, mode, entityType, entityId, customerName,
       if (mode === 'create') {
         const a = ctx?.autofill || {};
         const revCode = ctx?.currentRevisionCode || 'R0';
-        setForm((prev) => ({
-          ...prev,
-          quotationDate: prev.quotationDate || new Date().toISOString().slice(0, 10),
+        const today = new Date().toISOString().slice(0, 10);
+        setForm({
+          ...EMPTY_FORM,
+          quotationDate: today,
           accountName: a.companyName || customerName || '',
           projectName: a.projectName || projectName || '',
           contactPerson: a.contactPerson || '',
@@ -81,7 +82,7 @@ export const useQuotation = ({ isOpen, mode, entityType, entityId, customerName,
           clientEmail: a.email || '',
           clientPhone: a.telephone || '',
           clientGstin: a.gstin || ''
-        }));
+        });
       }
     } catch {
       if (mode === 'create') {

@@ -6,10 +6,15 @@ export const accountApi = {
     return res.data?.data;
   },
 
-  async list(params = {}, onlyMine = false) {
+  async list(params = {}, onlyMine = false, signal = undefined) {
     const endpoint = onlyMine ? '/sales-crm/accounts/my' : '/sales-crm/accounts';
-    const res = await axiosClient.get(endpoint, { params });
+    const res = await axiosClient.get(endpoint, { params, signal });
     return res.data;
+  },
+
+  async getFilterOptions(params = {}, signal = undefined) {
+    const res = await axiosClient.get('/sales-crm/accounts/filter-options', { params, signal });
+    return res.data?.data || {};
   },
 
   async getById(id) {

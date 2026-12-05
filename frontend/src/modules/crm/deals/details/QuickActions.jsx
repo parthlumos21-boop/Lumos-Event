@@ -27,18 +27,18 @@ export const QuickActions = ({
   return (
     <DetailCard title="Quick Actions" icon={Zap}>
       <div className="deal-quick-actions-grid">
-        <QuickActionButton icon={Mail} label="Email" onClick={onEmail} />
-        <QuickActionButton icon={PhoneCall} label="Call Log" onClick={onCallLog} />
-        <QuickActionButton icon={MessageSquarePlus} label="Add Remark" onClick={onAddRemark} />
-        <QuickActionButton icon={Bell} label="Reminder" onClick={onReminder} />
-        <QuickActionButton icon={RefreshCw} label="Status" onClick={onStatus} />
-        <QuickActionButton icon={FileText} label="Documents" onClick={onDocuments} />
+        <QuickActionButton icon={Mail} label="Email" variant="primary" onClick={onEmail} />
+        <QuickActionButton icon={PhoneCall} label="Call Log" variant="primary" onClick={onCallLog} />
+        <QuickActionButton icon={MessageSquarePlus} label="Add Remark" variant="primary" onClick={onAddRemark} />
+        <QuickActionButton icon={Bell} label="Reminder" variant="primary" onClick={onReminder} />
+        <QuickActionButton icon={RefreshCw} label="Status" variant="primary" onClick={onStatus} />
+        <QuickActionButton icon={FileText} label="Documents" variant="primary" onClick={onDocuments} />
         <div className="col-span-2">
           <QuickActionButton
             icon={BadgeCheck}
             label={isPOConverted ? `PO Converted (${deal.poNumber})` : 'Convert to PO'}
             disabled={isPOConverted}
-            variant="success"
+            variant={isPOConverted ? 'success' : 'primary'}
             onClick={onConvertToPO}
           />
         </div>
