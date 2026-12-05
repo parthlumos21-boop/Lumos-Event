@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("LumosEventCRM.Infrastructure")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f57317fc45d6b207c814e0e3e031f35dfc14be12")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ca35acc4d15029665096065de851a3eadad47328")]
 [assembly: System.Reflection.AssemblyProductAttribute("LumosEventCRM.Infrastructure")]
 [assembly: System.Reflection.AssemblyTitleAttribute("LumosEventCRM.Infrastructure")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -18,6 +18,8 @@ public interface IQuotationService
     Task<QuotationDto> ApproveRevisionAsync(string quotationId, string revisionId, string actorId, string actorName, string? remarks, CancellationToken ct = default);
     Task<QuotationDto> RejectRevisionAsync(string quotationId, string revisionId, string actorId, string actorName, string? remarks, CancellationToken ct = default);
     Task<QuotationDto> UpdateStatusAsync(string id, string status, CancellationToken ct = default);
+    Task DeleteAsync(string id, string actorId, bool isAdmin, CancellationToken ct = default);
+    Task<QuotationDto> CloneAsync(string id, string actorId, string actorName, string actorEmail, CancellationToken ct = default);
 }
 
 public class QuotationService : IQuotationService
@@ -581,6 +583,203 @@ public class QuotationService : IQuotationService
         }, ct);
     }
 
+    public Task DeleteAsync(string id, string actorId, bool isAdmin, CancellationToken ct = default)
+    {
+        if (!isAdmin)
+            throw new UnauthorizedAccessException("Only administrators can delete quotations.");
+
+        return QuotationConcurrencyHelper.ExecuteWithDeadlockRetryAsync<bool>(async token =>
+        {
+            await using var tx = await _db.Database.BeginTransactionAsync(token);
+            await QuotationConcurrencyHelper.AcquireQuotationRowLockAsync(_db, id, token);
+
+            var entity = await _db.CrmQuotations.FirstOrDefaultAsync(x => x.Id == id, token)
+                ?? throw new KeyNotFoundException("Quotation not found.");
+
+            if (string.Equals(entity.Status, "Approved", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(entity.QuotationStatus, "Approved", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Approved quotations cannot be deleted.");
+            }
+
+            var lineItems = await _db.QuotationLineItems.Where(x => x.QuotationId == id).ToListAsync(token);
+            if (lineItems.Count > 0) _db.QuotationLineItems.RemoveRange(lineItems);
+
+            var attachments = await _db.QuotationAttachments.Where(x => x.QuotationId == id).ToListAsync(token);
+            if (attachments.Count > 0) _db.QuotationAttachments.RemoveRange(attachments);
+
+            var revisions = await _db.QuotationRevisions.Where(x => x.QuotationId == id).ToListAsync(token);
+            if (revisions.Count > 0)
+            {
+                var revIds = revisions.Select(r => r.Id).ToList();
+                var approvals = await _db.RevisionApprovals.Where(a => revIds.Contains(a.RevisionId)).ToListAsync(token);
+                if (approvals.Count > 0) _db.RevisionApprovals.RemoveRange(approvals);
+                _db.QuotationRevisions.RemoveRange(revisions);
+            }
+
+            var revAmounts = await _db.QuotationRevisionAmounts.Where(x => x.QuotationId == id).ToListAsync(token);
+            if (revAmounts.Count > 0) _db.QuotationRevisionAmounts.RemoveRange(revAmounts);
+
+            var ownership = await _db.QuotationOwnershipHistories.Where(x => x.QuotationId == id).ToListAsync(token);
+            if (ownership.Count > 0) _db.QuotationOwnershipHistories.RemoveRange(ownership);
+
+            _db.CrmQuotations.Remove(entity);
+            await _db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+            return true;
+        }, ct);
+    }
+
+    public Task<QuotationDto> CloneAsync(string id, string actorId, string actorName, string actorEmail, CancellationToken ct = default)
+    {
+        return QuotationConcurrencyHelper.ExecuteWithDeadlockRetryAsync(async token =>
+        {
+            await using var tx = await _db.Database.BeginTransactionAsync(token);
+
+            var source = await _db.CrmQuotations.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, token)
+                ?? throw new KeyNotFoundException("Quotation not found.");
+
+            var sourceItems = await _db.QuotationLineItems.AsNoTracking()
+                .Where(x => x.QuotationId == id)
+                .OrderBy(x => x.LineOrder)
+                .ToListAsync(token);
+
+            var ownerCode = await _ownerCodeService.ResolveOwnerCodeAsync(actorId, token);
+            var allocated = await _numberService.AllocateBaseNumberAsync(DateTime.UtcNow, ownerCode, token);
+
+            var newId = ObjectId.GenerateNewId().ToString();
+            var revCode = "R0";
+            var fullQuoteNo = _revNumberService.FormatRevisionNumber(allocated.BaseNumber, 0);
+            var now = DateTime.UtcNow;
+
+            var clone = new PgCrmQuotation
+            {
+                Id = newId,
+                QuoteNumber = allocated.BaseNumber,
+                QuotationNumber = fullQuoteNo,
+                QuotationSequence = allocated.Sequence,
+                QuotationSequenceMonth = allocated.FinancialYear,
+                EntityType = source.EntityType,
+                EntityId = source.EntityId,
+                CustomerId = source.CustomerId,
+                DealId = source.DealId,
+                QuotationContext = source.QuotationContext,
+                ParentQuotationId = newId,
+                RevisionNo = 0,
+                RevisionCode = revCode,
+                RevisionReason = null,
+                QuotationStatus = "Open",
+                Status = "Open",
+                Version = 1,
+                CustomerName = source.CustomerName,
+                ProjectName = source.ProjectName,
+                ProductGroup = source.ProductGroup,
+                ProductName = source.ProductName,
+                HsnCode = source.HsnCode,
+                TtaOrg = source.TtaOrg,
+                AccountOwner = actorName,
+                SelectedAccountOwner = actorName,
+                ItemsJson = source.ItemsJson,
+                SubTotal = source.SubTotal,
+                DiscountAmount = source.DiscountAmount,
+                TaxPercent = source.TaxPercent,
+                TaxAmount = source.TaxAmount,
+                TotalAmount = source.TotalAmount,
+                Currency = source.Currency,
+                ValidUntil = source.ValidUntil,
+                Notes = source.Notes,
+                MetadataJson = source.MetadataJson,
+                CreatedBy = actorId,
+                CreatedByName = actorName,
+                CreatedByEmail = actorEmail,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+
+            _db.CrmQuotations.Add(clone);
+
+            foreach (var li in sourceItems)
+            {
+                _db.QuotationLineItems.Add(new PgQuotationLineItem
+                {
+                    Id = ObjectId.GenerateNewId().ToString(),
+                    QuotationId = newId,
+                    ProductName = li.ProductName,
+                    ProductGroup = li.ProductGroup,
+                    Hsn = li.Hsn,
+                    Description = li.Description,
+                    Quantity = li.Quantity,
+                    Unit = li.Unit,
+                    UnitPrice = li.UnitPrice,
+                    Discount = li.Discount,
+                    TaxRate = li.TaxRate,
+                    TaxAmount = li.TaxAmount,
+                    TotalAmount = li.TotalAmount,
+                    LineOrder = li.LineOrder
+                });
+            }
+
+            _db.QuotationRevisions.Add(new PgQuotationRevision
+            {
+                Id = ObjectId.GenerateNewId().ToString(),
+                QuotationId = newId,
+                ParentQuotationId = newId,
+                QuotationContext = source.QuotationContext,
+                RevisionNo = 0,
+                RevisionCode = revCode,
+                QuotationNumber = fullQuoteNo,
+                TotalAmount = (decimal)source.TotalAmount,
+                Status = "Open",
+                OwnerId = actorId,
+                OwnerName = actorName,
+                CreatedBy = actorId,
+                CreatedByName = actorName,
+                Version = 1,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+
+            _db.QuotationRevisionAmounts.Add(new PgQuotationRevisionAmount
+            {
+                Id = ObjectId.GenerateNewId().ToString(),
+                QuotationId = newId,
+                ParentQuotationId = newId,
+                QuotationContext = source.QuotationContext,
+                RevisionCode = revCode,
+                Amount = (decimal)source.TotalAmount,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+
+            await _syncService.SyncOnQuotationSavedAsync(clone, token);
+            await _db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+
+            return await MapDtoAsync(clone, token);
+        }, ct);
+    }
+
+    private static string? GetMetaString(JsonElement? meta, params string[] keys)
+    {
+        if (meta is not { ValueKind: JsonValueKind.Object } obj) return null;
+        foreach (var k in keys)
+        {
+            if (obj.TryGetProperty(k, out var prop) && prop.ValueKind == JsonValueKind.String)
+            {
+                var v = prop.GetString();
+                if (!string.IsNullOrWhiteSpace(v)) return v.Trim();
+            }
+        }
+        return null;
+    }
+
+    private static DateTime? GetMetaDate(JsonElement? meta, params string[] keys)
+    {
+        var raw = GetMetaString(meta, keys);
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        return DateTime.TryParse(raw, out var dt) ? dt : null;
+    }
+
     private async Task<QuotationDto> MapDtoAsync(PgCrmQuotation q, CancellationToken ct)
     {
         var parentId = q.ParentQuotationId ?? q.Id;
@@ -594,11 +793,55 @@ public class QuotationService : IQuotationService
                 r.OwnerId, r.OwnerName, r.CreatedByName, r.ApprovedBy, r.ApprovedAt, r.CreatedAt))
             .ToListAsync(ct);
 
+        var dbLineItems = await _db.QuotationLineItems.AsNoTracking()
+            .Where(x => x.QuotationId == q.Id)
+            .OrderBy(x => x.LineOrder)
+            .Select(li => new QuotationLineItemDto(
+                li.ProductName, li.ProductGroup, li.Hsn, li.Description,
+                li.Quantity, li.Unit, li.UnitPrice, li.Discount, li.TaxRate))
+            .ToListAsync(ct);
+
+        if (dbLineItems.Count == 0 && !string.IsNullOrWhiteSpace(q.ItemsJson))
+        {
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<List<CrmQuotationItem>>(q.ItemsJson, JsonOpts);
+                if (parsed is { Count: > 0 })
+                {
+                    dbLineItems = parsed.Select(it => new QuotationLineItemDto(
+                        q.ProductName, q.ProductGroup, q.HsnCode, it.Description,
+                        (decimal)it.Quantity, "Nos", (decimal)it.UnitPrice, 0m, (decimal)q.TaxPercent
+                    )).ToList();
+                }
+            }
+            catch { /* ignore malformed legacy json */ }
+        }
+
         JsonElement? meta = null;
         if (!string.IsNullOrWhiteSpace(q.MetadataJson))
         {
             try { meta = JsonSerializer.Deserialize<JsonElement>(q.MetadataJson, JsonOpts); }
             catch { meta = null; }
+        }
+
+        string? leadAccountNo = null;
+        string? leadContact = null;
+        string? leadEmail = null;
+        string? leadAddress = null;
+        var leadId = q.CustomerId ?? (string.Equals(q.QuotationContext, "account", StringComparison.OrdinalIgnoreCase) ? q.EntityId : null);
+        if (!string.IsNullOrWhiteSpace(leadId))
+        {
+            var lead = await _db.Leads.AsNoTracking()
+                .Where(l => l.Id == leadId && !l.IsDeleted)
+                .Select(l => new { l.AccountNumber, l.ContactPerson, l.ContactEmail, l.Address })
+                .FirstOrDefaultAsync(ct);
+            if (lead is not null)
+            {
+                leadAccountNo = lead.AccountNumber;
+                leadContact = lead.ContactPerson;
+                leadEmail = lead.ContactEmail;
+                leadAddress = lead.Address;
+            }
         }
 
         return new QuotationDto(
@@ -643,7 +886,19 @@ public class QuotationService : IQuotationService
             Metadata: meta,
             CreatedByName: q.CreatedByName,
             CreatedAt: q.CreatedAt,
-            UpdatedAt: q.UpdatedAt
+            UpdatedAt: q.UpdatedAt,
+            LineItems: dbLineItems,
+            AccountNumber: GetMetaString(meta, "accountNumber", "AccountNumber") ?? leadAccountNo,
+            ContactPerson: GetMetaString(meta, "contactPerson", "ContactPerson") ?? leadContact,
+            ContactEmail: GetMetaString(meta, "contactEmail", "ContactEmail", "email", "Email") ?? leadEmail,
+            ClientAddress: GetMetaString(meta, "clientAddress", "ClientAddress", "address", "Address") ?? leadAddress,
+            QuotationDate: GetMetaDate(meta, "quotationDate", "QuotationDate") ?? q.CreatedAt,
+            CustomerRefNo: GetMetaString(meta, "customerRefNo", "CustomerRefNo", "refNo"),
+            CustomerRefDate: GetMetaDate(meta, "customerRefDate", "CustomerRefDate", "refDate"),
+            DeliveryTerms: GetMetaString(meta, "deliveryTerms", "DeliveryTerms"),
+            PaymentTerms: GetMetaString(meta, "paymentTerms", "PaymentTerms"),
+            WarrantyTerms: GetMetaString(meta, "warrantyTerms", "WarrantyTerms"),
+            RejectionReason: GetMetaString(meta, "rejectionReason", "RejectionReason") ?? q.RevisionReason
         );
     }
 }

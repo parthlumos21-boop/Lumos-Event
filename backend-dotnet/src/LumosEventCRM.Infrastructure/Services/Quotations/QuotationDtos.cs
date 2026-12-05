@@ -174,5 +174,17 @@ public record QuotationDto(
     JsonElement? Metadata,
     string? CreatedByName,
     DateTime CreatedAt,
-    DateTime UpdatedAt
+    DateTime UpdatedAt,
+    IReadOnlyList<QuotationLineItemDto>? LineItems = null,
+    string? AccountNumber = null,
+    string? ContactPerson = null,
+    string? ContactEmail = null,
+    string? ClientAddress = null,
+    DateTime? QuotationDate = null,
+    string? CustomerRefNo = null,
+    DateTime? CustomerRefDate = null,
+    string? DeliveryTerms = null,
+    string? PaymentTerms = null,
+    string? WarrantyTerms = null,
+    string? RejectionReason = null
 );

@@ -36,6 +36,7 @@ public class AppDbContext : DbContext
     public DbSet<PgDealOwnershipHistory> DealOwnershipHistories => Set<PgDealOwnershipHistory>();
     public DbSet<PgDealStatusHistory> DealStatusHistories => Set<PgDealStatusHistory>();
     public DbSet<PgAccountStatusHistory> AccountStatusHistories => Set<PgAccountStatusHistory>();
+    public DbSet<PgUserTableView> UserTableViews => Set<PgUserTableView>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

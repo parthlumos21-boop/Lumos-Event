@@ -199,20 +199,90 @@ public class CrmSharedController : ControllerBase
         string entityType,
         string entityId,
         [FromQuery] string? tab,
-        CancellationToken ct)
+        [FromQuery] string? activityType,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate,
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(entityId))
             return BadRequest(new { success = false, message = "Valid entityId is required." });
+
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize <= 0 ? 20 : pageSize, 1, 100);
 
         IQueryable<PgCrmActivity> q = _db.CrmActivities.AsNoTracking()
             .Where(x => x.EntityType == entityType && x.EntityId == entityId);
 
         if (!string.IsNullOrWhiteSpace(tab) && tab != "all")
-            q = q.Where(x => x.Tab == tab);
+        {
+            if (tab == "system")
+                q = q.Where(x => x.Tab == "system" || x.Tab == "mail");
+            else
+                q = q.Where(x => x.Tab == tab);
+        }
 
-        var items = await q.OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
+        if (!string.IsNullOrWhiteSpace(activityType) && activityType != "all")
+        {
+            var t = activityType.Trim().ToLowerInvariant();
+            q = t switch
+            {
+                "status_changed" => q.Where(x => x.Title.ToLower().Contains("status")),
+                "owner_changed" => q.Where(x => x.Title.ToLower().Contains("owner") || x.Title.ToLower().Contains("reassign")),
+                "po_converted" => q.Where(x => x.Title.ToLower().Contains("po") || (x.Notes != null && x.Notes.ToLower().Contains("convert_to_po"))),
+                "quotation_generated" => q.Where(x => x.Title.ToLower().Contains("quotation")),
+                "deal_created" => q.Where(x => x.Title.ToLower().Contains("created")),
+                "deal_updated" => q.Where(x => x.Title.ToLower().Contains("updated")),
+                "remark_added" => q.Where(x => x.Title.ToLower().Contains("remark") || x.Tab == "general"),
+                "document_uploaded" => q.Where(x => x.Title.ToLower().Contains("document") || x.Title.ToLower().Contains("attachment")),
+                _ => q
+            };
+        }
+
+        if (fromDate.HasValue)
+        {
+            var from = DateTime.SpecifyKind(fromDate.Value.Date, DateTimeKind.Utc);
+            q = q.Where(x => x.CreatedAt >= from);
+        }
+        if (toDate.HasValue)
+        {
+            var to = DateTime.SpecifyKind(toDate.Value.Date.AddDays(1), DateTimeKind.Utc);
+            q = q.Where(x => x.CreatedAt < to);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.Trim().ToLower();
+            q = q.Where(x =>
+                x.Title.ToLower().Contains(s) ||
+                (x.Notes != null && x.Notes.ToLower().Contains(s)) ||
+                (x.CreatedByName != null && x.CreatedByName.ToLower().Contains(s)));
+        }
+
+        var total = await q.LongCountAsync(ct);
+        var items = await q
+            .OrderByDescending(x => x.CreatedAt)
+            .ThenByDescending(x => x.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
         var mapped = items.Select(MapActivity).ToList();
-        return Ok(new { success = true, count = mapped.Count, items = mapped, data = mapped });
+        var totalPages = (int)Math.Ceiling(total / (double)pageSize);
+        return Ok(new
+        {
+            success = true,
+            count = mapped.Count,
+            total,
+            page,
+            pageSize,
+            totalPages,
+            hasMore = page < totalPages,
+            items = mapped,
+            data = mapped
+        });
     }
 
     [HttpPost("activities")]

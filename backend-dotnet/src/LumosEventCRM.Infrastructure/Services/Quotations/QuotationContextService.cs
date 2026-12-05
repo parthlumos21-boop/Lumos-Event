@@ -60,6 +60,12 @@ public class QuotationContextService : IQuotationContextService
             var accId = !string.IsNullOrWhiteSpace(req.AccountId) ? req.AccountId : deal?.AccountId;
             if (!string.IsNullOrWhiteSpace(accId))
                 account = await _db.Leads.AsNoTracking().FirstOrDefaultAsync(x => x.Id == accId && !x.IsDeleted, ct);
+
+            if (account is null && deal is not null && !string.IsNullOrWhiteSpace(deal.AccountNumber))
+            {
+                account = await _db.Leads.AsNoTracking()
+                    .FirstOrDefaultAsync(x => x.AccountNumber == deal.AccountNumber && !x.IsDeleted, ct);
+            }
         }
         else if (!string.IsNullOrWhiteSpace(req.AccountId))
         {
@@ -85,23 +91,28 @@ public class QuotationContextService : IQuotationContextService
             ["approvedLocked"] = string.Equals(state.QuotationStatus, "Approved", StringComparison.OrdinalIgnoreCase)
         };
 
+        static string? Clean(string? val) =>
+            string.IsNullOrWhiteSpace(val) || string.Equals(val.Trim(), "Not Available", StringComparison.OrdinalIgnoreCase)
+                ? null
+                : val.Trim();
+
         var autofill = new QuotationAutofillDto(
-            ProjectName: deal?.ProjectName ?? account?.ProjectName ?? string.Empty,
-            ArchitectName: deal?.ConsultantName ?? account?.ConsultantName ?? string.Empty,
-            PmcName: deal?.PmcName ?? account?.PmcName ?? string.Empty,
-            ProductName: latest?.ProductName ?? string.Empty,
-            ProductGroup: latest?.ProductGroup ?? deal?.ProductCategory ?? account?.ProductCategory ?? string.Empty,
-            TtaOrg: latest?.TtaOrg ?? "Lumos Automation Solutions",
-            Hsn: latest?.HsnCode ?? string.Empty,
-            CompanyName: deal?.CustomerName ?? account?.AccountName ?? account?.CustomerName ?? string.Empty,
-            ContactPerson: deal?.ContactPerson ?? account?.ContactPerson ?? string.Empty,
-            Telephone: deal?.ContactMobile ?? account?.ContactMobile ?? string.Empty,
-            Email: deal?.ContactEmail ?? account?.ContactEmail ?? string.Empty,
-            Address: deal?.Address ?? account?.Address ?? string.Empty,
-            City: deal?.City ?? account?.City ?? string.Empty,
-            State: deal?.State ?? account?.State ?? string.Empty,
-            Gstin: deal?.Gstin ?? account?.Gstin ?? string.Empty,
-            AccountOwner: deal?.DealOwner ?? account?.AccountOwner ?? string.Empty
+            ProjectName: Clean(deal?.ProjectName) ?? Clean(deal?.DealName) ?? Clean(account?.ProjectName) ?? string.Empty,
+            ArchitectName: Clean(deal?.ConsultantName) ?? Clean(account?.ConsultantName) ?? string.Empty,
+            PmcName: Clean(deal?.PmcName) ?? Clean(account?.PmcName) ?? string.Empty,
+            ProductName: Clean(latest?.ProductName) ?? string.Empty,
+            ProductGroup: Clean(latest?.ProductGroup) ?? Clean(deal?.ProductCategory) ?? Clean(account?.ProductCategory) ?? string.Empty,
+            TtaOrg: Clean(latest?.TtaOrg) ?? "Lumos Automation Solutions",
+            Hsn: Clean(latest?.HsnCode) ?? string.Empty,
+            CompanyName: Clean(deal?.CustomerName) ?? Clean(account?.AccountName) ?? Clean(account?.CustomerName) ?? string.Empty,
+            ContactPerson: Clean(deal?.ContactPerson) ?? Clean(account?.ContactPerson) ?? string.Empty,
+            Telephone: Clean(deal?.ContactMobile) ?? Clean(account?.ContactMobile) ?? string.Empty,
+            Email: Clean(deal?.ContactEmail) ?? Clean(account?.ContactEmail) ?? string.Empty,
+            Address: Clean(deal?.Address) ?? Clean(account?.Address) ?? string.Empty,
+            City: Clean(deal?.City) ?? Clean(account?.City) ?? string.Empty,
+            State: Clean(deal?.State) ?? Clean(account?.State) ?? string.Empty,
+            Gstin: Clean(deal?.Gstin) ?? Clean(account?.Gstin) ?? string.Empty,
+            AccountOwner: Clean(deal?.DealOwner) ?? Clean(account?.AccountOwner) ?? string.Empty
         );
 
         return new QuotationContextResponse(

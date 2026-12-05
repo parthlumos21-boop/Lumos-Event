@@ -10,6 +10,7 @@ using LumosEventCRM.Infrastructure.Security;
 using LumosEventCRM.Infrastructure.Services;
 using LumosEventCRM.Infrastructure.Services.Crm;
 using LumosEventCRM.Infrastructure.Services.Quotations;
+using LumosEventCRM.Infrastructure.Services.TableViews;
 using LumosEventCRM.Infrastructure.Services.Remarks;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -124,6 +125,7 @@ builder.Services.AddScoped<IAccountReassignmentService, AccountReassignmentServi
 builder.Services.AddScoped<IDealReassignmentService, DealReassignmentService>();
 builder.Services.AddScoped<IAccountStatusService, AccountStatusService>();
 builder.Services.AddScoped<IDealStatusService, DealStatusService>();
+builder.Services.AddScoped<ITableViewService, TableViewService>();
 
 // Background Reminder Worker (1-minute interval)
 builder.Services.AddHostedService<AppointmentReminderBackgroundService>();

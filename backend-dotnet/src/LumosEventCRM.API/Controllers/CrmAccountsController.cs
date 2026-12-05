@@ -32,12 +32,55 @@ public class CrmAccountsController : ControllerBase
         _statusService = statusService;
     }
 
+    public sealed class AccountFilterQuery
+    {
+        public string? Search { get; set; }
+        public string? Status { get; set; }
+        public string? Stages { get; set; }
+        public string? Priority { get; set; }
+        public string? Category { get; set; }
+        public string? Categories { get; set; }
+        public string? Owners { get; set; }
+        public string? AccountTypes { get; set; }
+        public string? Sources { get; set; }
+        public string? Industries { get; set; }
+        public string? States { get; set; }
+        public string? Cities { get; set; }
+        public string? GstinAvailability { get; set; }
+        public string? OrderStatuses { get; set; }
+        public string? QuotationStatuses { get; set; }
+        public string? ProjectName { get; set; }
+        public string? ProductCategories { get; set; }
+        public string? ProjectLocations { get; set; }
+        public string? Consultants { get; set; }
+        public string? PmcNames { get; set; }
+        public double? PoValueMin { get; set; }
+        public double? PoValueMax { get; set; }
+        public string? PoValueAvailability { get; set; }
+        public double? DealValueMin { get; set; }
+        public double? DealValueMax { get; set; }
+        public string? MobileAvailability { get; set; }
+        public string? EmailAvailability { get; set; }
+        public string? RemarkAvailability { get; set; }
+        public int? AgeingMin { get; set; }
+        public int? AgeingMax { get; set; }
+        public DateTime? AccountDateFrom { get; set; }
+        public DateTime? AccountDateTo { get; set; }
+        public DateTime? CreatedDateFrom { get; set; }
+        public DateTime? CreatedDateTo { get; set; }
+        public string? SortBy { get; set; }
+        public string? SortDir { get; set; }
+        public bool OnlyMine { get; set; }
+        public int Page { get; set; } = 1;
+        public int Limit { get; set; } = 25;
+    }
+
     [HttpGet("meta/options")]
     public async Task<IActionResult> GetMetaOptions(CancellationToken ct)
     {
-        var accounts = await _db.Leads.AsNoTracking()
-            .Where(x => !x.IsDeleted)
-            .ToListAsync(ct);
+        var categories = await _db.Leads.AsNoTracking().Where(x => !x.IsDeleted && x.AccountCategory != null && x.AccountCategory != "").Select(x => x.AccountCategory!).Distinct().OrderBy(x => x).ToListAsync(ct);
+        var sources = await _db.Leads.AsNoTracking().Where(x => !x.IsDeleted && x.AccountSource != null && x.AccountSource != "").Select(x => x.AccountSource!).Distinct().OrderBy(x => x).ToListAsync(ct);
+        var states = await _db.Leads.AsNoTracking().Where(x => !x.IsDeleted && x.State != null && x.State != "").Select(x => x.State!).Distinct().OrderBy(x => x).ToListAsync(ct);
 
         return Ok(new
         {
@@ -46,41 +89,121 @@ public class CrmAccountsController : ControllerBase
             {
                 statuses = new[] { "new", "contacted", "qualified", "proposal", "negotiation", "won", "lost" },
                 priorities = new[] { "Low", "Normal", "High", "Urgent" },
-                categories = accounts.Select(x => x.AccountCategory).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().OrderBy(x => x).ToList(),
-                sources = accounts.Select(x => x.AccountSource).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().OrderBy(x => x).ToList(),
-                states = accounts.Select(x => x.State).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().OrderBy(x => x).ToList()
+                categories,
+                sources,
+                states
+            }
+        });
+    }
+
+    [HttpGet("facets")]
+    [HttpGet("filter-options")]
+    public async Task<IActionResult> GetFilterOptions([FromQuery] AccountFilterQuery filter, CancellationToken ct)
+    {
+        var user = User.ToCurrentUser();
+        var ownerFilterUser = filter.OnlyMine ? user : null;
+        var baseQuery = BuildFilteredLeadsQuery(filter, ownerFilterUser);
+
+        static async Task<List<object>> GroupFacetAsync(IQueryable<string?> source, CancellationToken token)
+        {
+            var rows = await source
+                .Where(v => v != null && v != "")
+                .GroupBy(v => v!)
+                .Select(g => new { value = g.Key, label = g.Key, count = g.Count() })
+                .OrderByDescending(x => x.count)
+                .ThenBy(x => x.label)
+                .Take(100)
+                .ToListAsync(token);
+            return rows.Cast<object>().ToList();
+        }
+
+        var owners = await baseQuery
+            .Where(x => x.AccountOwner != null && x.AccountOwner != "")
+            .GroupBy(x => x.AccountOwner!)
+            .Select(g => new { value = g.Key, label = g.Key, count = g.Count() })
+            .OrderBy(x => x.label)
+            .Take(100)
+            .ToListAsync(ct);
+
+        var categories = await GroupFacetAsync(baseQuery.Select(x => x.AccountCategory), ct);
+        var accountTypes = await GroupFacetAsync(baseQuery.Select(x => x.CustomerType), ct);
+        var sources = await GroupFacetAsync(baseQuery.Select(x => x.AccountSource), ct);
+        var industries = await GroupFacetAsync(baseQuery.Select(x => x.VerticalName ?? x.IndustryType), ct);
+        var states = await GroupFacetAsync(baseQuery.Select(x => x.State), ct);
+        var cities = await GroupFacetAsync(baseQuery.Select(x => x.City), ct);
+        var stages = await GroupFacetAsync(baseQuery.Select(x => x.Status), ct);
+        var orderStatuses = await GroupFacetAsync(baseQuery.Select(x => x.OrderStatus), ct);
+        var quotationStatuses = await GroupFacetAsync(baseQuery.Select(x => x.QuotationStatus), ct);
+        var productCategories = await GroupFacetAsync(baseQuery.Select(x => x.ProductCategory), ct);
+        var consultants = await GroupFacetAsync(baseQuery.Select(x => x.ConsultantName), ct);
+        var pmcNames = await GroupFacetAsync(baseQuery.Select(x => x.PmcName), ct);
+
+        var availability = new
+        {
+            gstin = new
+            {
+                available = await baseQuery.CountAsync(x => x.Gstin != null && x.Gstin != "", ct),
+                notAvailable = await baseQuery.CountAsync(x => x.Gstin == null || x.Gstin == "", ct)
+            },
+            poValue = new
+            {
+                available = await baseQuery.CountAsync(x => x.PoValue > 0, ct),
+                notAvailable = await baseQuery.CountAsync(x => x.PoValue <= 0, ct)
+            },
+            mobile = new
+            {
+                available = await baseQuery.CountAsync(x => x.ContactMobile != null && x.ContactMobile != "", ct),
+                notAvailable = await baseQuery.CountAsync(x => x.ContactMobile == null || x.ContactMobile == "", ct)
+            },
+            email = new
+            {
+                available = await baseQuery.CountAsync(x => x.ContactEmail != null && x.ContactEmail != "", ct),
+                notAvailable = await baseQuery.CountAsync(x => x.ContactEmail == null || x.ContactEmail == "", ct)
+            },
+            remark = new
+            {
+                available = await baseQuery.CountAsync(x => x.Remark != null && x.Remark != "", ct),
+                notAvailable = await baseQuery.CountAsync(x => x.Remark == null || x.Remark == "", ct)
+            }
+        };
+
+        return Ok(new
+        {
+            success = true,
+            data = new
+            {
+                owners,
+                categories,
+                accountTypes,
+                sources,
+                industries,
+                states,
+                cities,
+                stages,
+                orderStatuses,
+                quotationStatuses,
+                productCategories,
+                consultants,
+                pmcNames,
+                availability
             }
         });
     }
 
     [HttpGet("my")]
-    public async Task<IActionResult> GetMyAccounts(
-        [FromQuery] string? search,
-        [FromQuery] string? status,
-        [FromQuery] string? priority,
-        [FromQuery] string? category,
-        [FromQuery] int page = 1,
-        [FromQuery] int limit = 25,
-        CancellationToken ct = default)
+    public async Task<IActionResult> GetMyAccounts([FromQuery] AccountFilterQuery filter, CancellationToken ct = default)
     {
         var user = User.ToCurrentUser();
-        return await QueryAccountsAsync(search, status, priority, category, ownerFilterUser: user is not null && !user.IsAdmin ? user : null, isSearchNonAdmin: false, page, limit, ct);
+        return await QueryAccountsAsync(filter, ownerFilterUser: user, isSearchNonAdmin: false, ct);
     }
 
     [HttpGet]
     [HttpGet("search")]
-    public async Task<IActionResult> SearchAllAccounts(
-        [FromQuery] string? search,
-        [FromQuery] string? status,
-        [FromQuery] string? priority,
-        [FromQuery] string? category,
-        [FromQuery] int page = 1,
-        [FromQuery] int limit = 25,
-        CancellationToken ct = default)
+    public async Task<IActionResult> SearchAllAccounts([FromQuery] AccountFilterQuery filter, CancellationToken ct = default)
     {
         var user = User.ToCurrentUser();
         var isSearchNonAdmin = user is not null && !user.IsAdmin;
-        return await QueryAccountsAsync(search, status, priority, category, ownerFilterUser: null, isSearchNonAdmin: isSearchNonAdmin, page, limit, ct);
+        return await QueryAccountsAsync(filter, ownerFilterUser: null, isSearchNonAdmin: isSearchNonAdmin, ct);
     }
 
     [HttpGet("{id}")]
@@ -125,11 +248,17 @@ public class CrmAccountsController : ControllerBase
         var rawOwnerId = GetString(body, "ownerUserId");
         var ownerIdStr = string.IsNullOrWhiteSpace(rawOwnerId) ? user.Id : rawOwnerId.Trim();
 
+        var creatorOwnerCode = await _db.Users.AsNoTracking()
+            .Where(u => u.Id == user.Id)
+            .Select(u => u.OwnerCode)
+            .FirstOrDefaultAsync(ct);
+
         var entity = new PgLeadAccount
         {
             Id = ObjectId.GenerateNewId().ToString(),
             AccountNo = nextNo,
-            AccountNumber = GetString(body, "accountNumber") ?? nextNo.ToString(),
+            AccountNumber = GetString(body, "accountNumber") ?? (creatorOwnerCode > 0 ? creatorOwnerCode.ToString() : nextNo.ToString()),
+            OwnerCode = creatorOwnerCode > 0 ? creatorOwnerCode : null,
             AccountName = accountName.Trim(),
             CustomerName = GetString(body, "customerName") ?? accountName.Trim(),
             VerticalName = GetString(body, "verticalName"),
@@ -432,29 +561,28 @@ public class CrmAccountsController : ControllerBase
         return StatusCode(201, new { success = true, message = "Converted account to deal.", data = CrmDealsController.MapDeal(deal) });
     }
 
-    private async Task<IActionResult> QueryAccountsAsync(
-        string? search, string? status, string? priority, string? category,
-        CurrentUserContext? ownerFilterUser, bool isSearchNonAdmin, int page, int limit, CancellationToken ct)
-    {
-        page = Math.Max(1, page);
-        limit = Math.Clamp(limit <= 0 ? 25 : limit, 1, 100);
+    private static List<string> SplitCsv(string? raw) =>
+        string.IsNullOrWhiteSpace(raw)
+            ? new List<string>()
+            : raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                 .Where(v => !string.IsNullOrWhiteSpace(v) && !string.Equals(v, "all", StringComparison.OrdinalIgnoreCase))
+                 .Distinct(StringComparer.OrdinalIgnoreCase)
+                 .ToList();
 
+    private IQueryable<PgLeadAccount> BuildFilteredLeadsQuery(AccountFilterQuery filter, CurrentUserContext? ownerFilterUser)
+    {
         IQueryable<PgLeadAccount> q = _db.Leads.AsNoTracking().Where(x => !x.IsDeleted);
 
         if (ownerFilterUser is not null)
         {
             q = q.Where(x =>
-                x.AccountOwnerEmail == ownerFilterUser.Email ||
-                x.CreatedByEmail == ownerFilterUser.Email ||
-                x.AccountOwner == ownerFilterUser.Name ||
-                x.OwnerUserId == ownerFilterUser.Id ||
                 x.CreatedBy == ownerFilterUser.Id ||
-                (ownerFilterUser.OwnerCode > 0 && x.OwnerCode == ownerFilterUser.OwnerCode));
+                (string.IsNullOrEmpty(x.CreatedBy) && x.CreatedByEmail == ownerFilterUser.Email));
         }
 
-        if (!string.IsNullOrWhiteSpace(search))
+        if (!string.IsNullOrWhiteSpace(filter.Search))
         {
-            var s = search.Trim().ToLower();
+            var s = filter.Search.Trim().ToLower();
             q = q.Where(x =>
                 x.AccountName.ToLower().Contains(s) ||
                 (x.CustomerName != null && x.CustomerName.ToLower().Contains(s)) ||
@@ -465,21 +593,157 @@ public class CrmAccountsController : ControllerBase
                 (x.ContactEmail != null && x.ContactEmail.ToLower().Contains(s)));
         }
 
-        if (!string.IsNullOrWhiteSpace(status) && status != "all")
+        var stages = SplitCsv(filter.Stages ?? filter.Status).Select(NormalizeStatus).ToList();
+        if (stages.Count > 0)
+            q = q.Where(x => stages.Contains(x.Status));
+
+        if (!string.IsNullOrWhiteSpace(filter.Priority) && filter.Priority != "all")
+            q = q.Where(x => x.CustomerPriority == filter.Priority);
+
+        var categories = SplitCsv(filter.Categories ?? filter.Category);
+        if (categories.Count > 0)
+            q = q.Where(x => x.AccountCategory != null && categories.Contains(x.AccountCategory));
+
+        var owners = SplitCsv(filter.Owners);
+        if (owners.Count > 0)
+            q = q.Where(x => (x.AccountOwner != null && owners.Contains(x.AccountOwner)) || (x.OwnerUserId != null && owners.Contains(x.OwnerUserId)));
+
+        var accountTypes = SplitCsv(filter.AccountTypes);
+        if (accountTypes.Count > 0)
+            q = q.Where(x => x.CustomerType != null && accountTypes.Contains(x.CustomerType));
+
+        var sources = SplitCsv(filter.Sources);
+        if (sources.Count > 0)
+            q = q.Where(x => x.AccountSource != null && sources.Contains(x.AccountSource));
+
+        var industries = SplitCsv(filter.Industries);
+        if (industries.Count > 0)
+            q = q.Where(x => (x.VerticalName != null && industries.Contains(x.VerticalName)) || (x.IndustryType != null && industries.Contains(x.IndustryType)));
+
+        var states = SplitCsv(filter.States);
+        if (states.Count > 0)
+            q = q.Where(x => x.State != null && states.Contains(x.State));
+
+        var cities = SplitCsv(filter.Cities ?? filter.ProjectLocations);
+        if (cities.Count > 0)
+            q = q.Where(x => (x.City != null && cities.Contains(x.City)) || (x.State != null && cities.Contains(x.State)));
+
+        if (string.Equals(filter.GstinAvailability, "available", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(x => x.Gstin != null && x.Gstin != "");
+        else if (string.Equals(filter.GstinAvailability, "not_available", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(x => x.Gstin == null || x.Gstin == "");
+
+        var orderStatuses = SplitCsv(filter.OrderStatuses);
+        if (orderStatuses.Count > 0)
+            q = q.Where(x => x.OrderStatus != null && orderStatuses.Contains(x.OrderStatus));
+
+        var quotationStatuses = SplitCsv(filter.QuotationStatuses);
+        if (quotationStatuses.Count > 0)
+            q = q.Where(x => x.QuotationStatus != null && quotationStatuses.Contains(x.QuotationStatus));
+
+        if (!string.IsNullOrWhiteSpace(filter.ProjectName))
         {
-            var norm = NormalizeStatus(status);
-            q = q.Where(x => x.Status == norm);
+            var pn = filter.ProjectName.Trim().ToLower();
+            q = q.Where(x => x.ProjectName != null && x.ProjectName.ToLower().Contains(pn));
         }
 
-        if (!string.IsNullOrWhiteSpace(priority) && priority != "all")
-            q = q.Where(x => x.CustomerPriority == priority);
+        var productCats = SplitCsv(filter.ProductCategories);
+        if (productCats.Count > 0)
+            q = q.Where(x => x.ProductCategory != null && productCats.Contains(x.ProductCategory));
 
-        if (!string.IsNullOrWhiteSpace(category) && category != "all")
-            q = q.Where(x => x.AccountCategory == category);
+        var consultants = SplitCsv(filter.Consultants);
+        if (consultants.Count > 0)
+            q = q.Where(x => x.ConsultantName != null && consultants.Contains(x.ConsultantName));
+
+        var pmcNames = SplitCsv(filter.PmcNames);
+        if (pmcNames.Count > 0)
+            q = q.Where(x => x.PmcName != null && pmcNames.Contains(x.PmcName));
+
+        if (filter.PoValueMin.HasValue) q = q.Where(x => x.PoValue >= filter.PoValueMin.Value);
+        if (filter.PoValueMax.HasValue) q = q.Where(x => x.PoValue <= filter.PoValueMax.Value);
+        if (string.Equals(filter.PoValueAvailability, "available", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(x => x.PoValue > 0);
+        else if (string.Equals(filter.PoValueAvailability, "not_available", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(x => x.PoValue <= 0);
+
+        if (filter.DealValueMin.HasValue) q = q.Where(x => x.DealValue >= filter.DealValueMin.Value);
+        if (filter.DealValueMax.HasValue) q = q.Where(x => x.DealValue <= filter.DealValueMax.Value);
+
+        if (string.Equals(filter.MobileAvailability, "available", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(x => x.ContactMobile != null && x.ContactMobile != "");
+        else if (string.Equals(filter.MobileAvailability, "not_available", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(x => x.ContactMobile == null || x.ContactMobile == "");
+
+        if (string.Equals(filter.EmailAvailability, "available", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(x => x.ContactEmail != null && x.ContactEmail != "");
+        else if (string.Equals(filter.EmailAvailability, "not_available", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(x => x.ContactEmail == null || x.ContactEmail == "");
+
+        if (string.Equals(filter.RemarkAvailability, "has_remark", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(x => x.Remark != null && x.Remark != "");
+        else if (string.Equals(filter.RemarkAvailability, "no_remark", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(x => x.Remark == null || x.Remark == "");
+
+        var nowUtc = DateTime.UtcNow;
+        if (filter.AgeingMin.HasValue)
+        {
+            var maxCreated = nowUtc.AddDays(-filter.AgeingMin.Value);
+            q = q.Where(x => x.CreatedAt <= maxCreated);
+        }
+        if (filter.AgeingMax.HasValue)
+        {
+            var minCreated = nowUtc.AddDays(-filter.AgeingMax.Value);
+            q = q.Where(x => x.CreatedAt >= minCreated);
+        }
+
+        if (filter.AccountDateFrom.HasValue)
+        {
+            var from = DateTime.SpecifyKind(filter.AccountDateFrom.Value.Date, DateTimeKind.Utc);
+            q = q.Where(x => (x.AccountDate ?? x.CreatedAt) >= from);
+        }
+        if (filter.AccountDateTo.HasValue)
+        {
+            var to = DateTime.SpecifyKind(filter.AccountDateTo.Value.Date.AddDays(1), DateTimeKind.Utc);
+            q = q.Where(x => (x.AccountDate ?? x.CreatedAt) < to);
+        }
+
+        if (filter.CreatedDateFrom.HasValue)
+        {
+            var from = DateTime.SpecifyKind(filter.CreatedDateFrom.Value.Date, DateTimeKind.Utc);
+            q = q.Where(x => x.CreatedAt >= from);
+        }
+        if (filter.CreatedDateTo.HasValue)
+        {
+            var to = DateTime.SpecifyKind(filter.CreatedDateTo.Value.Date.AddDays(1), DateTimeKind.Utc);
+            q = q.Where(x => x.CreatedAt < to);
+        }
+
+        return q;
+    }
+
+    private async Task<IActionResult> QueryAccountsAsync(
+        AccountFilterQuery filter, CurrentUserContext? ownerFilterUser, bool isSearchNonAdmin, CancellationToken ct)
+    {
+        var page = Math.Max(1, filter.Page);
+        var limit = Math.Clamp(filter.Limit <= 0 ? 25 : filter.Limit, 1, 200);
+
+        var q = BuildFilteredLeadsQuery(filter, ownerFilterUser);
 
         var total = await q.LongCountAsync(ct);
+
+        var asc = string.Equals(filter.SortDir, "asc", StringComparison.OrdinalIgnoreCase);
+        q = (filter.SortBy ?? "createdAt").ToLowerInvariant() switch
+        {
+            "accountname" => asc ? q.OrderBy(x => x.AccountName) : q.OrderByDescending(x => x.AccountName),
+            "accountdate" => asc ? q.OrderBy(x => x.AccountDate ?? x.CreatedAt) : q.OrderByDescending(x => x.AccountDate ?? x.CreatedAt),
+            "povalue" => asc ? q.OrderBy(x => x.PoValue) : q.OrderByDescending(x => x.PoValue),
+            "status" => asc ? q.OrderBy(x => x.Status) : q.OrderByDescending(x => x.Status),
+            "accountowner" => asc ? q.OrderBy(x => x.AccountOwner) : q.OrderByDescending(x => x.AccountOwner),
+            "accountnumber" => asc ? q.OrderBy(x => x.AccountNumber) : q.OrderByDescending(x => x.AccountNumber),
+            _ => asc ? q.OrderBy(x => x.CreatedAt) : q.OrderByDescending(x => x.CreatedAt)
+        };
+
         var items = await q
-            .OrderByDescending(x => x.CreatedAt)
             .Skip((page - 1) * limit)
             .Take(limit)
             .ToListAsync(ct);
@@ -512,6 +776,35 @@ public class CrmAccountsController : ControllerBase
                     ownerCode = a.OwnerCode,
                     status = a.Status,
                     projectName = a.ProjectName,
+                    verticalName = a.VerticalName,
+                    accountSource = a.AccountSource,
+                    customerName = a.CustomerName,
+                    consultantName = a.ConsultantName,
+                    customerType = a.CustomerType,
+                    industryType = a.IndustryType,
+                    state = a.State,
+                    city = a.City,
+                    address = a.Address,
+                    gstin = a.Gstin,
+                    remark = a.Remark,
+                    dealDate = a.DealDate,
+                    dealType = a.DealType,
+                    dealOwner = a.DealOwner,
+                    productCategory = a.ProductCategory,
+                    dealValue = a.DealValue,
+                    poValue = a.PoValue,
+                    probability = a.Probability,
+                    expectedClosureDate = a.ExpectedClosureDate,
+                    pmcName = a.PmcName,
+                    inquiryRefNo = a.InquiryRefNo,
+                    inquiryRefDate = a.InquiryRefDate,
+                    customerRefNo = a.CustomerRefNo,
+                    customerRefDate = a.CustomerRefDate,
+                    jobNo = a.JobNo,
+                    quotationStatus = a.QuotationStatus,
+                    orderStatus = a.OrderStatus,
+                    description = a.Description,
+                    createdAt = a.CreatedAt,
                     quotationNumber = qInfo.QuotationNumber,
                     quotationOwnerName = qInfo.QuotationOwnerName
                 };

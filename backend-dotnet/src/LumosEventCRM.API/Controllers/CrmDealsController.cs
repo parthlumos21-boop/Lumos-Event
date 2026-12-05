@@ -32,30 +32,135 @@ public class CrmDealsController : ControllerBase
         _statusService = statusService;
     }
 
-    [HttpGet("my")]
-    public async Task<IActionResult> GetMyDeals(
-        [FromQuery] string? search,
-        [FromQuery] string? status,
-        [FromQuery] int page = 1,
-        [FromQuery] int limit = 25,
-        CancellationToken ct = default)
+    public sealed class DealFilterQuery
+    {
+        public string? Search { get; set; }
+        public string? Status { get; set; }
+        public string? Stages { get; set; }
+        public string? DealNumber { get; set; }
+        public string? DealName { get; set; }
+        public string? DealTypes { get; set; }
+        public DateTime? DealDateFrom { get; set; }
+        public DateTime? DealDateTo { get; set; }
+        public string? ProjectName { get; set; }
+        public string? ProductCategories { get; set; }
+        public string? JobNo { get; set; }
+        public string? Description { get; set; }
+        public string? AccountNames { get; set; }
+        public string? AccountNumber { get; set; }
+        public string? CustomerName { get; set; }
+        public string? ContactPerson { get; set; }
+        public string? ContactMobile { get; set; }
+        public string? ContactEmail { get; set; }
+        public string? SecondaryPhone { get; set; }
+        public string? Consultants { get; set; }
+        public string? DealOwners { get; set; }
+        public string? AddedBy { get; set; }
+        public string? QuotationStatuses { get; set; }
+        public string? OrderStatuses { get; set; }
+        public string? LostReasons { get; set; }
+        public double? DealValueMin { get; set; }
+        public double? DealValueMax { get; set; }
+        public double? ProbabilityMin { get; set; }
+        public double? ProbabilityMax { get; set; }
+        public double? PoValueMin { get; set; }
+        public double? PoValueMax { get; set; }
+        public string? GstinAvailability { get; set; }
+        public string? CustomerRefNo { get; set; }
+        public string? QuotationNumber { get; set; }
+        public string? QuotationOwnerName { get; set; }
+        public DateTime? CustomerRefDateFrom { get; set; }
+        public DateTime? CustomerRefDateTo { get; set; }
+        public DateTime? ExpectedClosureFrom { get; set; }
+        public DateTime? ExpectedClosureTo { get; set; }
+        public DateTime? CreatedDateFrom { get; set; }
+        public DateTime? CreatedDateTo { get; set; }
+        public DateTime? UpdatedDateFrom { get; set; }
+        public DateTime? UpdatedDateTo { get; set; }
+        public int? AgeingMin { get; set; }
+        public int? AgeingMax { get; set; }
+        public string? SortBy { get; set; }
+        public string? SortDir { get; set; }
+        public bool OnlyMine { get; set; }
+        public int Page { get; set; } = 1;
+        public int Limit { get; set; } = 25;
+    }
+
+    [HttpGet("facets")]
+    [HttpGet("filter-options")]
+    public async Task<IActionResult> GetFilterOptions([FromQuery] DealFilterQuery filter, CancellationToken ct = default)
     {
         var user = User.ToCurrentUser();
-        return await QueryDealsAsync(search, status, ownerFilterUser: user is not null && !user.IsAdmin ? user : null, isSearchNonAdmin: false, page, limit, ct);
+        var ownerFilterUser = filter.OnlyMine ? user : null;
+        var baseQuery = BuildFilteredDealsQuery(filter, ownerFilterUser);
+
+        static async Task<List<object>> GroupFacetAsync(IQueryable<string?> source, CancellationToken token)
+        {
+            var rows = await source
+                .Where(v => v != null && v != "")
+                .GroupBy(v => v!)
+                .Select(g => new { value = g.Key, label = g.Key, count = g.Count() })
+                .OrderByDescending(x => x.count)
+                .ThenBy(x => x.label)
+                .Take(100)
+                .ToListAsync(token);
+            return rows.Cast<object>().ToList();
+        }
+
+        var dealTypes = await GroupFacetAsync(baseQuery.Select(x => x.DealType), ct);
+        var productCategories = await GroupFacetAsync(baseQuery.Select(x => x.ProductCategory), ct);
+        var accountNames = await GroupFacetAsync(baseQuery.Select(x => x.LinkedAccountName ?? x.CustomerName), ct);
+        var consultants = await GroupFacetAsync(baseQuery.Select(x => x.ConsultantName), ct);
+        var dealOwners = await GroupFacetAsync(baseQuery.Select(x => x.DealOwner), ct);
+        var addedBy = await GroupFacetAsync(baseQuery.Select(x => x.CreatedByName), ct);
+        var stages = await GroupFacetAsync(baseQuery.Select(x => x.Status), ct);
+        var quotationStatuses = await GroupFacetAsync(baseQuery.Select(x => x.QuotationStatus), ct);
+        var orderStatuses = await GroupFacetAsync(baseQuery.Select(x => x.OrderStatus), ct);
+        var lostReasons = await GroupFacetAsync(baseQuery.Select(x => x.ReasonForLost), ct);
+
+        var availability = new
+        {
+            gstin = new
+            {
+                available = await baseQuery.CountAsync(x => x.Gstin != null && x.Gstin != "", ct),
+                notAvailable = await baseQuery.CountAsync(x => x.Gstin == null || x.Gstin == "", ct)
+            }
+        };
+
+        return Ok(new
+        {
+            success = true,
+            data = new
+            {
+                dealTypes,
+                productCategories,
+                accountNames,
+                consultants,
+                dealOwners,
+                addedBy,
+                stages,
+                quotationStatuses,
+                orderStatuses,
+                lostReasons,
+                availability
+            }
+        });
+    }
+
+    [HttpGet("my")]
+    public async Task<IActionResult> GetMyDeals([FromQuery] DealFilterQuery filter, CancellationToken ct = default)
+    {
+        var user = User.ToCurrentUser();
+        return await QueryDealsAsync(filter, ownerFilterUser: user, isSearchNonAdmin: false, ct);
     }
 
     [HttpGet]
     [HttpGet("search")]
-    public async Task<IActionResult> SearchAllDeals(
-        [FromQuery] string? search,
-        [FromQuery] string? status,
-        [FromQuery] int page = 1,
-        [FromQuery] int limit = 25,
-        CancellationToken ct = default)
+    public async Task<IActionResult> SearchAllDeals([FromQuery] DealFilterQuery filter, CancellationToken ct = default)
     {
         var user = User.ToCurrentUser();
         var isSearchNonAdmin = user is not null && !user.IsAdmin;
-        return await QueryDealsAsync(search, status, ownerFilterUser: null, isSearchNonAdmin: isSearchNonAdmin, page, limit, ct);
+        return await QueryDealsAsync(filter, ownerFilterUser: null, isSearchNonAdmin: isSearchNonAdmin, ct);
     }
 
     [HttpGet("{id}")]
@@ -398,28 +503,28 @@ public class CrmDealsController : ControllerBase
         return Ok(new { success = true, message = "Deal converted to PO successfully.", data = MapDeal(entity) });
     }
 
-    private async Task<IActionResult> QueryDealsAsync(
-        string? search, string? status, CurrentUserContext? ownerFilterUser, bool isSearchNonAdmin, int page, int limit, CancellationToken ct)
-    {
-        page = Math.Max(1, page);
-        limit = Math.Clamp(limit <= 0 ? 25 : limit, 1, 100);
+    private static List<string> SplitCsv(string? raw) =>
+        string.IsNullOrWhiteSpace(raw)
+            ? new List<string>()
+            : raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                 .Where(v => !string.IsNullOrWhiteSpace(v) && !string.Equals(v, "all", StringComparison.OrdinalIgnoreCase))
+                 .Distinct(StringComparer.OrdinalIgnoreCase)
+                 .ToList();
 
+    private IQueryable<PgDeal> BuildFilteredDealsQuery(DealFilterQuery filter, CurrentUserContext? ownerFilterUser)
+    {
         IQueryable<PgDeal> q = _db.Deals.AsNoTracking().Where(x => !x.IsDeleted);
 
         if (ownerFilterUser is not null)
         {
             q = q.Where(x =>
-                x.DealOwnerEmail == ownerFilterUser.Email ||
-                x.CreatedByEmail == ownerFilterUser.Email ||
-                x.DealOwner == ownerFilterUser.Name ||
-                x.OwnerUserId == ownerFilterUser.Id ||
                 x.CreatedBy == ownerFilterUser.Id ||
-                (ownerFilterUser.OwnerCode > 0 && x.OwnerCode == ownerFilterUser.OwnerCode));
+                (string.IsNullOrEmpty(x.CreatedBy) && x.CreatedByEmail == ownerFilterUser.Email));
         }
 
-        if (!string.IsNullOrWhiteSpace(search))
+        if (!string.IsNullOrWhiteSpace(filter.Search))
         {
-            var s = search.Trim().ToLower();
+            var s = filter.Search.Trim().ToLower();
             q = q.Where(x =>
                 x.DealName.ToLower().Contains(s) ||
                 (x.DealNumber != null && x.DealNumber.ToLower().Contains(s)) ||
@@ -430,15 +535,226 @@ public class CrmDealsController : ControllerBase
                 (x.ContactMobile != null && x.ContactMobile.ToLower().Contains(s)));
         }
 
-        if (!string.IsNullOrWhiteSpace(status) && status != "all")
+        var stages = SplitCsv(filter.Stages ?? filter.Status).Select(NormalizeStatus).ToList();
+        if (stages.Count > 0) q = q.Where(x => stages.Contains(x.Status));
+
+        if (!string.IsNullOrWhiteSpace(filter.DealNumber))
         {
-            var norm = NormalizeStatus(status);
-            q = q.Where(x => x.Status == norm);
+            var dn = filter.DealNumber.Trim().ToLower();
+            q = q.Where(x => x.DealNumber != null && x.DealNumber.ToLower().Contains(dn));
+        }
+        if (!string.IsNullOrWhiteSpace(filter.DealName))
+        {
+            var nm = filter.DealName.Trim().ToLower();
+            q = q.Where(x => x.DealName.ToLower().Contains(nm));
         }
 
+        var dealTypes = SplitCsv(filter.DealTypes);
+        if (dealTypes.Count > 0) q = q.Where(x => x.DealType != null && dealTypes.Contains(x.DealType));
+
+        if (filter.DealDateFrom.HasValue)
+        {
+            var from = DateTime.SpecifyKind(filter.DealDateFrom.Value.Date, DateTimeKind.Utc);
+            q = q.Where(x => (x.DealDate ?? x.CreatedAt) >= from);
+        }
+        if (filter.DealDateTo.HasValue)
+        {
+            var to = DateTime.SpecifyKind(filter.DealDateTo.Value.Date.AddDays(1), DateTimeKind.Utc);
+            q = q.Where(x => (x.DealDate ?? x.CreatedAt) < to);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.ProjectName))
+        {
+            var pn = filter.ProjectName.Trim().ToLower();
+            q = q.Where(x => (x.ProjectName != null && x.ProjectName.ToLower().Contains(pn)) || x.DealName.ToLower().Contains(pn));
+        }
+
+        var prodCats = SplitCsv(filter.ProductCategories);
+        if (prodCats.Count > 0) q = q.Where(x => x.ProductCategory != null && prodCats.Contains(x.ProductCategory));
+
+        if (!string.IsNullOrWhiteSpace(filter.JobNo))
+        {
+            var jn = filter.JobNo.Trim().ToLower();
+            q = q.Where(x => x.JobNo != null && x.JobNo.ToLower().Contains(jn));
+        }
+        if (!string.IsNullOrWhiteSpace(filter.Description))
+        {
+            var desc = filter.Description.Trim().ToLower();
+            q = q.Where(x => x.Description != null && x.Description.ToLower().Contains(desc));
+        }
+
+        var accNames = SplitCsv(filter.AccountNames);
+        if (accNames.Count > 0)
+            q = q.Where(x => (x.LinkedAccountName != null && accNames.Contains(x.LinkedAccountName)) || (x.CustomerName != null && accNames.Contains(x.CustomerName)));
+
+        if (!string.IsNullOrWhiteSpace(filter.AccountNumber))
+        {
+            var an = filter.AccountNumber.Trim().ToLower();
+            q = q.Where(x => (x.AccountNumber != null && x.AccountNumber.ToLower().Contains(an)) || (x.LinkedAccountNumber != null && x.LinkedAccountNumber.ToLower().Contains(an)));
+        }
+        if (!string.IsNullOrWhiteSpace(filter.CustomerName))
+        {
+            var cn = filter.CustomerName.Trim().ToLower();
+            q = q.Where(x => x.CustomerName != null && x.CustomerName.ToLower().Contains(cn));
+        }
+        if (!string.IsNullOrWhiteSpace(filter.ContactPerson))
+        {
+            var cp = filter.ContactPerson.Trim().ToLower();
+            q = q.Where(x => x.ContactPerson != null && x.ContactPerson.ToLower().Contains(cp));
+        }
+        if (!string.IsNullOrWhiteSpace(filter.ContactMobile))
+        {
+            var cm = filter.ContactMobile.Trim().ToLower();
+            q = q.Where(x => x.ContactMobile != null && x.ContactMobile.ToLower().Contains(cm));
+        }
+        if (!string.IsNullOrWhiteSpace(filter.ContactEmail))
+        {
+            var ce = filter.ContactEmail.Trim().ToLower();
+            q = q.Where(x => x.ContactEmail != null && x.ContactEmail.ToLower().Contains(ce));
+        }
+        if (!string.IsNullOrWhiteSpace(filter.SecondaryPhone))
+        {
+            var sp = filter.SecondaryPhone.Trim().ToLower();
+            q = q.Where(x => x.SecondaryPhone != null && x.SecondaryPhone.ToLower().Contains(sp));
+        }
+
+        var consultants = SplitCsv(filter.Consultants);
+        if (consultants.Count > 0) q = q.Where(x => x.ConsultantName != null && consultants.Contains(x.ConsultantName));
+
+        var owners = SplitCsv(filter.DealOwners);
+        if (owners.Count > 0) q = q.Where(x => x.DealOwner != null && owners.Contains(x.DealOwner));
+
+        var addedBy = SplitCsv(filter.AddedBy);
+        if (addedBy.Count > 0) q = q.Where(x => x.CreatedByName != null && addedBy.Contains(x.CreatedByName));
+
+        var qStatuses = SplitCsv(filter.QuotationStatuses);
+        if (qStatuses.Count > 0) q = q.Where(x => x.QuotationStatus != null && qStatuses.Contains(x.QuotationStatus));
+
+        var oStatuses = SplitCsv(filter.OrderStatuses);
+        if (oStatuses.Count > 0) q = q.Where(x => x.OrderStatus != null && oStatuses.Contains(x.OrderStatus));
+
+        var lostReasons = SplitCsv(filter.LostReasons);
+        if (lostReasons.Count > 0) q = q.Where(x => x.ReasonForLost != null && lostReasons.Contains(x.ReasonForLost));
+
+        if (filter.DealValueMin.HasValue) q = q.Where(x => x.DealValue >= filter.DealValueMin.Value);
+        if (filter.DealValueMax.HasValue) q = q.Where(x => x.DealValue <= filter.DealValueMax.Value);
+        if (filter.ProbabilityMin.HasValue) q = q.Where(x => x.Probability >= filter.ProbabilityMin.Value);
+        if (filter.ProbabilityMax.HasValue) q = q.Where(x => x.Probability <= filter.ProbabilityMax.Value);
+        if (filter.PoValueMin.HasValue) q = q.Where(x => x.PoValue >= filter.PoValueMin.Value);
+        if (filter.PoValueMax.HasValue) q = q.Where(x => x.PoValue <= filter.PoValueMax.Value);
+
+        if (string.Equals(filter.GstinAvailability, "available", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(x => x.Gstin != null && x.Gstin != "");
+        else if (string.Equals(filter.GstinAvailability, "not_available", StringComparison.OrdinalIgnoreCase))
+            q = q.Where(x => x.Gstin == null || x.Gstin == "");
+
+        if (!string.IsNullOrWhiteSpace(filter.CustomerRefNo))
+        {
+            var cr = filter.CustomerRefNo.Trim().ToLower();
+            q = q.Where(x => x.CustomerRefNo != null && x.CustomerRefNo.ToLower().Contains(cr));
+        }
+
+        if (filter.CustomerRefDateFrom.HasValue)
+        {
+            var from = DateTime.SpecifyKind(filter.CustomerRefDateFrom.Value.Date, DateTimeKind.Utc);
+            q = q.Where(x => x.CustomerRefDate >= from);
+        }
+        if (filter.CustomerRefDateTo.HasValue)
+        {
+            var to = DateTime.SpecifyKind(filter.CustomerRefDateTo.Value.Date.AddDays(1), DateTimeKind.Utc);
+            q = q.Where(x => x.CustomerRefDate < to);
+        }
+
+        if (filter.ExpectedClosureFrom.HasValue)
+        {
+            var from = DateTime.SpecifyKind(filter.ExpectedClosureFrom.Value.Date, DateTimeKind.Utc);
+            q = q.Where(x => x.ExpectedClosureDate >= from);
+        }
+        if (filter.ExpectedClosureTo.HasValue)
+        {
+            var to = DateTime.SpecifyKind(filter.ExpectedClosureTo.Value.Date.AddDays(1), DateTimeKind.Utc);
+            q = q.Where(x => x.ExpectedClosureDate < to);
+        }
+
+        if (filter.CreatedDateFrom.HasValue)
+        {
+            var from = DateTime.SpecifyKind(filter.CreatedDateFrom.Value.Date, DateTimeKind.Utc);
+            q = q.Where(x => x.CreatedAt >= from);
+        }
+        if (filter.CreatedDateTo.HasValue)
+        {
+            var to = DateTime.SpecifyKind(filter.CreatedDateTo.Value.Date.AddDays(1), DateTimeKind.Utc);
+            q = q.Where(x => x.CreatedAt < to);
+        }
+
+        if (filter.UpdatedDateFrom.HasValue)
+        {
+            var from = DateTime.SpecifyKind(filter.UpdatedDateFrom.Value.Date, DateTimeKind.Utc);
+            q = q.Where(x => x.UpdatedAt >= from);
+        }
+        if (filter.UpdatedDateTo.HasValue)
+        {
+            var to = DateTime.SpecifyKind(filter.UpdatedDateTo.Value.Date.AddDays(1), DateTimeKind.Utc);
+            q = q.Where(x => x.UpdatedAt < to);
+        }
+
+        var nowUtc = DateTime.UtcNow;
+        if (filter.AgeingMin.HasValue)
+        {
+            var maxCreated = nowUtc.AddDays(-filter.AgeingMin.Value);
+            q = q.Where(x => x.CreatedAt <= maxCreated);
+        }
+        if (filter.AgeingMax.HasValue)
+        {
+            var minCreated = nowUtc.AddDays(-filter.AgeingMax.Value);
+            q = q.Where(x => x.CreatedAt >= minCreated);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.QuotationNumber))
+        {
+            var qn = filter.QuotationNumber.Trim().ToLower();
+            var matchingDealIds = _db.CrmQuotations.AsNoTracking()
+                .Where(qt => qt.EntityType == "deal" && qt.QuotationNumber.ToLower().Contains(qn))
+                .Select(qt => qt.DealId ?? qt.EntityId);
+            q = q.Where(x => matchingDealIds.Contains(x.Id));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.QuotationOwnerName))
+        {
+            var qo = filter.QuotationOwnerName.Trim().ToLower();
+            var matchingDealIds = _db.CrmQuotations.AsNoTracking()
+                .Where(qt => qt.EntityType == "deal" && ((qt.AccountOwner != null && qt.AccountOwner.ToLower().Contains(qo)) || (qt.CreatedByName != null && qt.CreatedByName.ToLower().Contains(qo))))
+                .Select(qt => qt.DealId ?? qt.EntityId);
+            q = q.Where(x => matchingDealIds.Contains(x.Id));
+        }
+
+        return q;
+    }
+
+    private async Task<IActionResult> QueryDealsAsync(
+        DealFilterQuery filter, CurrentUserContext? ownerFilterUser, bool isSearchNonAdmin, CancellationToken ct)
+    {
+        var page = Math.Max(1, filter.Page);
+        var limit = Math.Clamp(filter.Limit <= 0 ? 25 : filter.Limit, 1, 200);
+
+        var q = BuildFilteredDealsQuery(filter, ownerFilterUser);
+
         var total = await q.LongCountAsync(ct);
+
+        var asc = string.Equals(filter.SortDir, "asc", StringComparison.OrdinalIgnoreCase);
+        q = (filter.SortBy ?? "createdAt").ToLowerInvariant() switch
+        {
+            "dealnumber" => asc ? q.OrderBy(x => x.DealNumber) : q.OrderByDescending(x => x.DealNumber),
+            "dealname" => asc ? q.OrderBy(x => x.DealName) : q.OrderByDescending(x => x.DealName),
+            "dealdate" => asc ? q.OrderBy(x => x.DealDate ?? x.CreatedAt) : q.OrderByDescending(x => x.DealDate ?? x.CreatedAt),
+            "dealowner" => asc ? q.OrderBy(x => x.DealOwner) : q.OrderByDescending(x => x.DealOwner),
+            "dealvalue" => asc ? q.OrderBy(x => x.DealValue) : q.OrderByDescending(x => x.DealValue),
+            "povalue" => asc ? q.OrderBy(x => x.PoValue) : q.OrderByDescending(x => x.PoValue),
+            "status" => asc ? q.OrderBy(x => x.Status) : q.OrderByDescending(x => x.Status),
+            _ => asc ? q.OrderBy(x => x.CreatedAt) : q.OrderByDescending(x => x.CreatedAt)
+        };
+
         var items = await q
-            .OrderByDescending(x => x.CreatedAt)
             .Skip((page - 1) * limit)
             .Take(limit)
             .ToListAsync(ct);
@@ -492,8 +808,31 @@ public class CrmDealsController : ControllerBase
                     ownerCode = d.OwnerCode,
                     dealType = d.DealType,
                     status = d.Status,
+                    dealName = d.DealName,
                     dealValue = d.DealValue,
                     poValue = d.PoValue,
+                    probability = d.Probability,
+                    expectedClosureDate = d.ExpectedClosureDate,
+                    description = d.Description,
+                    customerName = d.CustomerName,
+                    contactPerson = d.ContactPerson,
+                    contactMobile = d.ContactMobile,
+                    secondaryPhone = d.SecondaryPhone,
+                    contactEmail = d.ContactEmail,
+                    address = d.Address,
+                    city = d.City,
+                    state = d.State,
+                    consultantName = d.ConsultantName,
+                    productCategory = d.ProductCategory,
+                    pmcName = d.PmcName,
+                    quotationStatus = d.QuotationStatus,
+                    orderStatus = d.OrderStatus,
+                    gstin = d.Gstin,
+                    customerRefNo = d.CustomerRefNo,
+                    customerRefDate = d.CustomerRefDate,
+                    createdByName = d.CreatedByName,
+                    updatedAt = d.UpdatedAt,
+                    createdAt = d.CreatedAt,
                     jobNo = d.JobNo,
                     quotationNumber = qInfo.QuotationNumber,
                     quotationOwnerName = qInfo.QuotationOwnerName,

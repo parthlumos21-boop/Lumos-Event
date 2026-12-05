@@ -1,5 +1,7 @@
 using LumosEventCRM.API.Security;
+using LumosEventCRM.Domain.Entities;
 using LumosEventCRM.Infrastructure.Persistence.PostgreSQL;
+using LumosEventCRM.Infrastructure.Services;
 using LumosEventCRM.Infrastructure.Services.Quotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +20,7 @@ public class QuotationsController : ControllerBase
     private readonly IQuotationContextService _contextService;
     private readonly IQuotationService _quotationService;
     private readonly IQuotationAttachmentService _attachmentService;
+    private readonly ICrmQuotationPdfService _pdfService;
     private readonly IWebHostEnvironment _env;
 
     public QuotationsController(
@@ -25,12 +28,14 @@ public class QuotationsController : ControllerBase
         IQuotationContextService contextService,
         IQuotationService quotationService,
         IQuotationAttachmentService attachmentService,
+        ICrmQuotationPdfService pdfService,
         IWebHostEnvironment env)
     {
         _db = db;
         _contextService = contextService;
         _quotationService = quotationService;
         _attachmentService = attachmentService;
+        _pdfService = pdfService;
         _env = env;
     }
 
@@ -75,6 +80,91 @@ public class QuotationsController : ControllerBase
             return NotFound(new { success = false, message = "Quotation not found." });
 
         return Ok(new { success = true, data = dto });
+    }
+
+    [HttpDelete("{id}")]
+    [Authorize(Roles = "admin")]
+    public async Task<IActionResult> Delete(string id, CancellationToken ct)
+    {
+        var user = User.ToCurrentUser();
+        if (!user.IsAdmin)
+            return Forbid();
+
+        try
+        {
+            await _quotationService.DeleteAsync(id, user.Id, user.IsAdmin, ct);
+            return Ok(new { success = true, message = "Quotation deleted." });
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { success = false, message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { success = false, message = ex.Message });
+        }
+    }
+
+    [HttpPost("{id}/clone")]
+    public async Task<IActionResult> Clone(string id, CancellationToken ct)
+    {
+        if (!await CanAccessQuotationAsync(id, ct))
+            return Forbid();
+
+        var user = User.ToCurrentUser();
+        try
+        {
+            var dto = await _quotationService.CloneAsync(id, user.Id, user.Name, user.Email, ct);
+            return StatusCode(201, new { success = true, data = dto });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { success = false, message = ex.Message });
+        }
+    }
+
+    [HttpGet("{id}/pdf")]
+    public async Task<IActionResult> DownloadPdf(string id, CancellationToken ct)
+    {
+        if (!await CanAccessQuotationAsync(id, ct))
+            return Forbid();
+
+        var dto = await _quotationService.GetByIdAsync(id, ct);
+        if (dto is null)
+            return NotFound(new { success = false, message = "Quotation not found." });
+
+        var pdfEntity = new CrmQuotationEntity
+        {
+            Id = dto.Id,
+            QuotationNumber = dto.QuotationNumber,
+            EntityType = dto.EntityType,
+            EntityId = dto.EntityId,
+            CustomerName = dto.CustomerName,
+            ProjectName = dto.ProjectName,
+            SubTotal = (double)dto.SubTotal,
+            TaxPercent = (double)dto.TaxPercent,
+            TaxAmount = (double)dto.TaxAmount,
+            TotalAmount = (double)dto.TotalAmount,
+            ValidUntil = dto.ValidUntil,
+            Notes = dto.Notes,
+            Status = dto.Status,
+            CreatedAt = dto.CreatedAt,
+            Items = (dto.LineItems ?? Array.Empty<QuotationLineItemDto>()).Select(li => new CrmQuotationItem
+            {
+                Description = li.Description,
+                Quantity = (double)li.Quantity,
+                UnitPrice = (double)li.UnitPrice,
+                Amount = (double)(li.Quantity * li.UnitPrice - li.Discount)
+            }).ToList()
+        };
+
+        var bytes = _pdfService.GenerateQuotationPdf(pdfEntity);
+        var safeFileName = $"{dto.QuotationNumber.Replace('/', '-')}.pdf";
+        return File(bytes, "application/pdf", safeFileName);
     }
 
     [HttpPost]
