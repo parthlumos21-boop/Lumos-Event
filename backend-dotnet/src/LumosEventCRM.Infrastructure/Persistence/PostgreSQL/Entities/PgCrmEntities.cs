@@ -214,6 +214,7 @@ public class PgCrmReminder
     public DateTime RemindAt { get; set; }
     public string? AssignedToUserId { get; set; }
     public string? AssignedToName { get; set; }
+    public string? AssignedToEmail { get; set; }
     public string Status { get; set; } = "Pending";
     public string? CreatedBy { get; set; }
     public string? CreatedByName { get; set; }

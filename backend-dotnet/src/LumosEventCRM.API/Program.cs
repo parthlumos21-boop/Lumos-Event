@@ -126,6 +126,12 @@ builder.Services.AddScoped<IDealReassignmentService, DealReassignmentService>();
 builder.Services.AddScoped<IAccountStatusService, AccountStatusService>();
 builder.Services.AddScoped<IDealStatusService, DealStatusService>();
 builder.Services.AddScoped<ITableViewService, TableViewService>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Navigation.INavigationViewService, LumosEventCRM.Infrastructure.Services.Navigation.NavigationViewService>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Dashboard.ICrmDashboardService, LumosEventCRM.Infrastructure.Services.Dashboard.CrmDashboardService>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Team.IUserGroupService, LumosEventCRM.Infrastructure.Services.Team.UserGroupService>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Team.ITeamViewService, LumosEventCRM.Infrastructure.Services.Team.TeamViewService>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Calendar.ICalendarService, LumosEventCRM.Infrastructure.Services.Calendar.CalendarService>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.CommunicationActivities.ICommunicationActivityService, LumosEventCRM.Infrastructure.Services.CommunicationActivities.CommunicationActivityService>();
 
 // Background Reminder Worker (1-minute interval)
 builder.Services.AddHostedService<AppointmentReminderBackgroundService>();

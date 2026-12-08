@@ -203,18 +203,21 @@ export const ReassignDealFormBody = ({
         {addReminder && (
           <div className="p-3 rounded-xl border border-[#E2E6E7] bg-[#F8FAFC] space-y-2.5">
             <ReminderScheduleFields
+              ownerLabel="Deal Owner"
+              hideToggleCheckbox
+              addReminder={addReminder}
               reminderTiming={reminderTiming}
-              setReminderTiming={setReminderTiming}
+              onReminderTimingChange={setReminderTiming}
               reminderDatePreset={reminderDatePreset}
-              setReminderDatePreset={setReminderDatePreset}
+              onReminderDatePresetChange={setReminderDatePreset}
               customDate={customDate}
-              setCustomDate={setCustomDate}
+              onCustomDateChange={setCustomDate}
               reminderTimeSlot={reminderTimeSlot}
-              setReminderTimeSlot={setReminderTimeSlot}
+              onReminderTimeSlotChange={setReminderTimeSlot}
               customTime={customTime}
-              setCustomTime={setCustomTime}
+              onCustomTimeChange={setCustomTime}
               message={message}
-              setMessage={setMessage}
+              onMessageChange={setMessage}
             />
           </div>
         )}

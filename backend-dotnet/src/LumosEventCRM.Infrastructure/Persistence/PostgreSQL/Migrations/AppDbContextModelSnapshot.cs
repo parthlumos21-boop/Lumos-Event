@@ -33,6 +33,85 @@ namespace LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Migrations
 
             modelBuilder.HasSequence("seq_quotations_number");
 
+            modelBuilder.Entity("LumosEventCRM.Domain.Entities.PgCommunicationActivity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("category");
+
+                    b.Property<string>("CompanyId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<Guid?>("ParentActivityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_activity_id");
+
+                    b.Property<string>("RelatedEntityId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("related_entity_id");
+
+                    b.Property<string>("RelatedEntityType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("related_entity_type");
+
+                    b.Property<string>("ThreadOwnerUserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("thread_owner_user_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentActivityId");
+
+                    b.HasIndex("Category", "CreatedAt");
+
+                    b.HasIndex("CompanyId", "CreatedAt");
+
+                    b.HasIndex("CompanyId", "ThreadOwnerUserId");
+
+                    b.HasIndex("RelatedEntityType", "RelatedEntityId");
+
+                    b.ToTable("communication_activities");
+                });
+
             modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgAccountOwnershipHistory", b =>
                 {
                     b.Property<long>("Id")
@@ -698,6 +777,11 @@ namespace LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("id");
+
+                    b.Property<string>("AssignedToEmail")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("assigned_to_email");
 
                     b.Property<string>("AssignedToName")
                         .HasColumnType("text")
@@ -1754,6 +1838,129 @@ namespace LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Migrations
                     b.ToTable("leads", (string)null);
                 });
 
+            modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgNavigationView", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("CreatedByEmail")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("created_by_email");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("created_by_name");
+
+                    b.Property<int>("DisplayPosition")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_position");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("icon");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_default");
+
+                    b.Property<string>("ModuleKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("module_key");
+
+                    b.Property<string>("PageKey")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("page_key");
+
+                    b.Property<string>("RoutePath")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("route_path");
+
+                    b.Property<string>("TabName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("tab_name");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DisplayPosition")
+                        .HasDatabaseName("idx_navigation_views_position");
+
+                    b.HasIndex("IsActive")
+                        .HasDatabaseName("idx_navigation_views_active");
+
+                    b.ToTable("navigation_views", (string)null);
+                });
+
+            modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgNavigationViewRole", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("NavigationViewId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("navigation_view_id");
+
+                    b.Property<string>("RoleName")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("role_name");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NavigationViewId", "RoleName")
+                        .IsUnique()
+                        .HasDatabaseName("uq_navigation_view_roles_view_role");
+
+                    b.HasIndex("RoleName", "NavigationViewId")
+                        .HasDatabaseName("idx_navigation_view_roles_role_view");
+
+                    b.ToTable("navigation_view_roles", (string)null);
+                });
+
             modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgQRCode", b =>
                 {
                     b.Property<string>("Id")
@@ -2549,6 +2756,139 @@ namespace LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgUserGroup", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("city");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("integer")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("CompanyName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("company_name");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Designation")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("designation");
+
+                    b.Property<string>("GroupName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("group_name");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("role");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("idx_user_groups_company");
+
+                    b.HasIndex("GroupName")
+                        .HasDatabaseName("idx_user_groups_name");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("idx_user_groups_status");
+
+                    b.ToTable("user_groups", (string)null);
+                });
+
+            modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgUserGroupMember", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<string>("AddedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("added_by_user_id");
+
+                    b.Property<string>("GroupId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("idx_user_group_members_user");
+
+                    b.HasIndex("GroupId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("uq_user_group_members_group_user");
+
+                    b.ToTable("user_group_members", (string)null);
+                });
+
             modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgUserTableView", b =>
                 {
                     b.Property<string>("Id")
@@ -2613,6 +2953,17 @@ namespace LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Migrations
                     b.ToTable("user_table_views", (string)null);
                 });
 
+            modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgNavigationViewRole", b =>
+                {
+                    b.HasOne("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgNavigationView", "NavigationView")
+                        .WithMany("Roles")
+                        .HasForeignKey("NavigationViewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("NavigationView");
+                });
+
             modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgRemarkReminder", b =>
                 {
                     b.HasOne("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgRemark", null)
@@ -2620,6 +2971,27 @@ namespace LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Migrations
                         .HasForeignKey("RemarkId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgUserGroupMember", b =>
+                {
+                    b.HasOne("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgUserGroup", "Group")
+                        .WithMany("Members")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgNavigationView", b =>
+                {
+                    b.Navigation("Roles");
+                });
+
+            modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgUserGroup", b =>
+                {
+                    b.Navigation("Members");
                 });
 #pragma warning restore 612, 618
         }

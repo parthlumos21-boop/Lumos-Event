@@ -198,6 +198,15 @@ const AdminEmployees = () => {
         loading={loading}
       />
 
+      <div className="flex justify-end">
+        <a
+          href="/admin/user-management/manage-user-groups"
+          className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-lg border border-[#31747d]/30 bg-[#E9F0F0]/60 text-[#31747d] text-xs font-semibold hover:bg-[#E9F0F0] transition-colors"
+        >
+          Manage User Groups →
+        </a>
+      </div>
+
       {/* Dynamic 3 Statistics Cards (Total Employees, Admins, Staff) */}
       <EmployeeStatistics
         totalCount={totalCount}

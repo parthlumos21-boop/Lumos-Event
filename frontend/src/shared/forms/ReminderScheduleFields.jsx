@@ -3,6 +3,7 @@ import { getNextFiveDayPresets, TIME_PRESET_SLOTS } from '../utilities/reminderS
 
 export const ReminderScheduleFields = ({
   ownerLabel = 'Account Owner',
+  hideToggleCheckbox = false,
   addReminder,
   onAddReminderChange,
   reminderTiming,
@@ -22,17 +23,19 @@ export const ReminderScheduleFields = ({
 
   return (
     <div className="space-y-3">
-      <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">
-        <input
-          type="checkbox"
-          checked={addReminder}
-          onChange={(e) => onAddReminderChange?.(e.target.checked)}
-          className="rounded border-gray-300 text-[#31747d] focus:ring-[#31747d]"
-        />
-        <span className="font-semibold text-gray-800">
-          Add a reminder to new {ownerLabel}?
-        </span>
-      </label>
+      {!hideToggleCheckbox && (
+        <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={addReminder}
+            onChange={(e) => onAddReminderChange?.(e.target.checked)}
+            className="rounded border-gray-300 text-[#31747d] focus:ring-[#31747d]"
+          />
+          <span className="font-semibold text-gray-800">
+            Add a reminder to new {ownerLabel}?
+          </span>
+        </label>
+      )}
 
       {addReminder && (
         <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-3">

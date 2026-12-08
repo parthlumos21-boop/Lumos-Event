@@ -2,6 +2,7 @@ import {
   Briefcase,
   Calendar,
   CalendarRange,
+  Eye,
   FileText,
   Handshake,
   LayoutDashboard,
@@ -74,7 +75,7 @@ export function getAdminSidebarConfig() {
               type: 'nested',
               matchPrefixes: ['/admin/sales/quotations', '/admin/quotations'],
               children: [
-                { id: 'view-quotations', label: 'View Quotations', to: '/admin/sales/quotations' }
+                { id: 'view-quotations', label: 'View Quotations', icon: Eye, to: '/admin/sales/quotations' }
               ]
             }
           ]
@@ -85,6 +86,13 @@ export function getAdminSidebarConfig() {
       id: 'tools',
       title: 'Tools',
       items: [
+        {
+          id: 'team-view',
+          label: 'Team View',
+          icon: Users,
+          to: '/admin/team-view',
+          type: 'link'
+        },
         {
           id: 'qr-code',
           label: 'Permanent QR Code',
@@ -151,7 +159,7 @@ export function getUserSidebarConfig() {
               type: 'nested',
               matchPrefixes: ['/sales/quotations', '/user/sales/quotations', '/user/quotations', '/quotations'],
               children: [
-                { id: 'view-quotations', label: 'View Quotations', to: '/sales/quotations' }
+                { id: 'view-quotations', label: 'View Quotations', icon: Eye, to: '/sales/quotations' }
               ]
             }
           ]
@@ -162,6 +170,13 @@ export function getUserSidebarConfig() {
       id: 'tools',
       title: 'Tools',
       items: [
+        {
+          id: 'team-view',
+          label: 'Team View',
+          icon: Users,
+          to: '/user/team-view',
+          type: 'link'
+        },
         {
           id: 'qr-code',
           label: 'Permanent QR Code',

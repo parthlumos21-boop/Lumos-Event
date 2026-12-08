@@ -1,7 +1,7 @@
 export const DEAL_STATUS_OPTIONS = [
   { label: 'New', value: 'new' },
-  { label: 'Priority 1', value: 'priority_1' },
-  { label: 'Priority 2', value: 'priority_2' },
+  { label: 'Priority-1', value: 'priority_1' },
+  { label: 'Priority-2', value: 'priority_2' },
   { label: 'Follow-Up', value: 'follow_up' },
   { label: 'Technical Offer', value: 'technical_offer' },
   { label: 'Commercial Offer', value: 'commercial_offer' },
@@ -26,5 +26,8 @@ const DEAL_STATUS_MAP = Object.fromEntries(DEAL_STATUS_OPTIONS.map((o) => [o.val
 
 export const getDealStatusLabel = (status) => {
   const key = String(status || 'new').toLowerCase();
-  return DEAL_STATUS_MAP[key] || status || 'New';
+  if (DEAL_STATUS_MAP[key]) return DEAL_STATUS_MAP[key];
+  return String(status || 'New')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
 };

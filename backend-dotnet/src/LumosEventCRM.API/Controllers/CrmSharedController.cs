@@ -409,6 +409,29 @@ public class CrmSharedController : ControllerBase
 
         var user = User.ToCurrentUser();
         var now = DateTime.UtcNow;
+        var assignedToUserId = GetString(body, "assignedToUserId") ?? user.Id;
+        var assignedToName = GetString(body, "assignedToName");
+        var assignedToEmail = GetString(body, "assignedToEmail");
+
+        if (string.IsNullOrWhiteSpace(assignedToEmail) || string.IsNullOrWhiteSpace(assignedToName))
+        {
+            if (string.Equals(assignedToUserId, user.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                assignedToName ??= user.Name;
+                assignedToEmail ??= user.Email;
+            }
+            else
+            {
+                var assignee = await _db.Users
+                    .AsNoTracking()
+                    .Where(u => u.Id == assignedToUserId)
+                    .Select(u => new { u.Name, u.Email })
+                    .FirstOrDefaultAsync(ct);
+
+                assignedToName ??= assignee?.Name ?? user.Name;
+                assignedToEmail ??= assignee?.Email ?? string.Empty;
+            }
+        }
 
         var entity = new PgCrmReminder
         {
@@ -418,8 +441,9 @@ public class CrmSharedController : ControllerBase
             Title = title.Trim(),
             Description = GetString(body, "description"),
             RemindAt = remindAt.Value,
-            AssignedToUserId = GetString(body, "assignedToUserId") ?? user.Id,
-            AssignedToName = GetString(body, "assignedToName") ?? user.Name,
+            AssignedToUserId = assignedToUserId,
+            AssignedToName = assignedToName,
+            AssignedToEmail = assignedToEmail,
             Status = GetString(body, "status") ?? "Pending",
             CreatedBy = user.Id,
             CreatedByName = user.Name,
@@ -429,6 +453,42 @@ public class CrmSharedController : ControllerBase
         };
 
         _db.CrmReminders.Add(entity);
+        _db.CrmActivities.Add(new PgCrmActivity
+        {
+            Id = ObjectId.GenerateNewId().ToString(),
+            EntityType = entityType,
+            EntityId = entityId,
+            Tab = "reminder",
+            Title = $"Reminder: {entity.Title}",
+            Notes = string.IsNullOrWhiteSpace(entity.Description)
+                ? $"Assigned to {assignedToName} for {entity.RemindAt:dd MMM yyyy, hh:mm tt}"
+                : $"{entity.Description} (Assigned to {assignedToName} for {entity.RemindAt:dd MMM yyyy, hh:mm tt})",
+            FollowUpDate = entity.RemindAt,
+            FollowUpStatus = entity.Status,
+            AssignedTo = assignedToName,
+            CreatedBy = user.Id,
+            CreatedByName = user.Name,
+            CreatedByEmail = user.Email,
+            CreatedAt = now
+        });
+
+        _db.Remarks.Add(new PgRemark
+        {
+            Id = ObjectId.GenerateNewId().ToString(),
+            AccountId = string.Equals(entityType, "account", StringComparison.OrdinalIgnoreCase) ? entityId : null,
+            DealId = string.Equals(entityType, "deal", StringComparison.OrdinalIgnoreCase) ? entityId : null,
+            RelatedEntityId = entityId,
+            RelatedEntityType = entityType,
+            Category = "reminder",
+            Content = string.IsNullOrWhiteSpace(entity.Description)
+                ? entity.Title
+                : $"{entity.Title} — {entity.Description}",
+            RemarkDate = entity.RemindAt,
+            CreatedBy = user.Id,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+
         await _db.SaveChangesAsync(ct);
         return StatusCode(201, new { success = true, data = MapReminder(entity) });
     }

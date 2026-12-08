@@ -32,6 +32,13 @@ import AppointmentProfile from './components/appointments/AppointmentProfile';
 
 // Lazy-loaded Sales CRM Module (Isolated)
 const AccountCreate = lazy(() => import('./modules/crm/accounts/pages/AccountCreate'));
+const CrmDashboardPage = lazy(() => import('./modules/crm/dashboard/pages/CrmDashboardPage'));
+const ManageUserGroupsPage = lazy(() => import('./modules/team/pages/ManageUserGroupsPage'));
+const AdminTeamViewPage = lazy(() => import('./modules/team/pages/AdminTeamViewPage'));
+const UserTeamViewPage = lazy(() => import('./modules/team/pages/UserTeamViewPage'));
+const AdminCalendarPage = lazy(() => import('./modules/calendar/pages/AdminCalendarPage'));
+const UserCalendarPage = lazy(() => import('./modules/calendar/pages/UserCalendarPage'));
+const CommunicationActivitiesPage = lazy(() => import('./modules/communication-activities/pages/CommunicationActivitiesPage'));
 const AccountList = lazy(() => import('./modules/crm/accounts/pages/AccountList'));
 const AccountDetails = lazy(() => import('./modules/crm/accounts/pages/AccountDetails'));
 const DealList = lazy(() => import('./modules/crm/deals/pages/DealList'));
@@ -103,6 +110,11 @@ function App() {
             <Route path="appointments" element={<AppointmentList portal="admin" />} />
             <Route path="appointments/:id" element={<AppointmentProfile portal="admin" />} />
             <Route path="crm/accounts/new" element={withCRMSuspense(<AccountCreate portal="admin" />)} />
+            <Route path="crm/dashboard" element={withCRMSuspense(<CrmDashboardPage mode="admin" />)} />
+            <Route path="user-management/manage-user-groups" element={withCRMSuspense(<ManageUserGroupsPage />)} />
+            <Route path="team-view" element={withCRMSuspense(<AdminTeamViewPage />)} />
+            <Route path="calendar" element={withCRMSuspense(<AdminCalendarPage />)} />
+            <Route path="communication-activities" element={withCRMSuspense(<CommunicationActivitiesPage mode="admin" />)} />
             <Route path="crm/accounts/my" element={withCRMSuspense(<AccountList portal="admin" onlyMine />)} />
             <Route path="crm/accounts/search" element={withCRMSuspense(<AccountList portal="admin" />)} />
             <Route path="crm/accounts/:id" element={withCRMSuspense(<AccountDetails portal="admin" />)} />
@@ -138,6 +150,10 @@ function App() {
             <Route path="appointments" element={<AppointmentList portal="user" />} />
             <Route path="appointments/:id" element={<AppointmentProfile portal="user" />} />
             <Route path="crm/accounts/new" element={withCRMSuspense(<AccountCreate portal="user" />)} />
+            <Route path="crm/dashboard" element={withCRMSuspense(<CrmDashboardPage mode="employee" />)} />
+            <Route path="team-view" element={withCRMSuspense(<UserTeamViewPage />)} />
+            <Route path="calendar" element={withCRMSuspense(<UserCalendarPage />)} />
+            <Route path="communication-activities" element={withCRMSuspense(<CommunicationActivitiesPage mode="employee" />)} />
             <Route path="crm/accounts/my" element={withCRMSuspense(<AccountList portal="user" onlyMine />)} />
             <Route path="crm/accounts/search" element={withCRMSuspense(<AccountList portal="user" />)} />
             <Route path="crm/accounts/:id" element={withCRMSuspense(<AccountDetails portal="user" />)} />
@@ -165,6 +181,10 @@ function App() {
             <Route path="appointments" element={<AppointmentList portal="user" />} />
             <Route path="appointments/:id" element={<AppointmentProfile portal="user" />} />
             <Route path="crm/accounts/new" element={withCRMSuspense(<AccountCreate portal="user" />)} />
+            <Route path="crm/dashboard" element={withCRMSuspense(<CrmDashboardPage mode="employee" />)} />
+            <Route path="team-view" element={withCRMSuspense(<UserTeamViewPage />)} />
+            <Route path="calendar" element={withCRMSuspense(<UserCalendarPage />)} />
+            <Route path="communication-activities" element={withCRMSuspense(<CommunicationActivitiesPage mode="employee" />)} />
             <Route path="crm/accounts/my" element={withCRMSuspense(<AccountList portal="user" onlyMine />)} />
             <Route path="crm/accounts/search" element={withCRMSuspense(<AccountList portal="user" />)} />
             <Route path="crm/accounts/:id" element={withCRMSuspense(<AccountDetails portal="user" />)} />

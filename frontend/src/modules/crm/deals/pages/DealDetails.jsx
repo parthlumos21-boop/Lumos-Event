@@ -105,9 +105,9 @@ export const DealDetails = ({ portal = 'admin' }) => {
     { key: 'reassign', label: 'Re-Assign Deal', icon: UserCog, onClick: () => setReassignOpen(true) },
     {
       key: 'po',
-      label: deal?.poConverted || deal?.status === 'convert_to_po' ? 'PO Converted' : 'Convert To PO',
+      label: deal?.status === 'convert_to_po' ? 'PO Converted' : 'Convert To PO',
       icon: BadgeCheck,
-      disabled: Boolean(deal?.poConverted || deal?.status === 'convert_to_po'),
+      disabled: deal?.status === 'convert_to_po',
       onClick: () => {
         setStatusModalInitial('convert_to_po');
         setStatusModalOpen(true);

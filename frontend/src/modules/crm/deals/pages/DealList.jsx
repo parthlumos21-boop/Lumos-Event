@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import CRMHeader from '../../shared/components/CRMHeader';
 import DealTable from '../components/DealTable';
@@ -51,8 +51,19 @@ export const DealList = ({ portal = 'admin', onlyMine = false }) => {
   const [deleting, setDeleting] = useState(false);
   const [userOptions, setUserOptions] = useState([]);
 
+  const [searchParams] = useSearchParams();
+  const initialStage = searchParams.get('stage');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [appliedFilters, setAppliedFilters] = useState({});
+  const [appliedFilters, setAppliedFilters] = useState(() =>
+    initialStage ? { stages: [initialStage] } : {}
+  );
+
+  useEffect(() => {
+    if (initialStage) {
+      setAppliedFilters((prev) => ({ ...prev, stages: [initialStage] }));
+      setPage(1);
+    }
+  }, [initialStage]);
   const [facets, setFacets] = useState({});
   const [loadingFacets, setLoadingFacets] = useState(false);
   const abortRef = useRef(null);

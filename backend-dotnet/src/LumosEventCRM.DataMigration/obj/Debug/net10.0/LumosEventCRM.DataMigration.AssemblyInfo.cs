@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("LumosEventCRM.DataMigration")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ca35acc4d15029665096065de851a3eadad47328")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5f0b102d19ef2e5c3f68cfed0e5491fdd8d0ee66")]
 [assembly: System.Reflection.AssemblyProductAttribute("LumosEventCRM.DataMigration")]
 [assembly: System.Reflection.AssemblyTitleAttribute("LumosEventCRM.DataMigration")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -492,6 +492,7 @@ public class PgCrmReminderConfiguration : IEntityTypeConfiguration<PgCrmReminder
         b.Property(x => x.RemindAt).HasColumnName("remind_at");
         b.Property(x => x.AssignedToUserId).HasColumnName("assigned_to_user_id").HasMaxLength(64);
         b.Property(x => x.AssignedToName).HasColumnName("assigned_to_name");
+        b.Property(x => x.AssignedToEmail).HasColumnName("assigned_to_email").HasMaxLength(255);
         b.Property(x => x.Status).HasColumnName("status").HasMaxLength(32);
         b.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(64);
         b.Property(x => x.CreatedByName).HasColumnName("created_by_name");
@@ -502,5 +503,106 @@ public class PgCrmReminderConfiguration : IEntityTypeConfiguration<PgCrmReminder
 
         b.HasIndex(x => new { x.EntityType, x.EntityId, x.RemindAt }).HasDatabaseName("idx_crm_reminders_entity_remind");
         b.HasIndex(x => x.Status).HasDatabaseName("idx_crm_reminders_status");
+    }
+}
+
+public class PgNavigationViewConfiguration : IEntityTypeConfiguration<PgNavigationView>
+{
+    public void Configure(EntityTypeBuilder<PgNavigationView> b)
+    {
+        b.ToTable("navigation_views");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id").HasMaxLength(64);
+        b.Property(x => x.TabName).HasColumnName("tab_name").HasMaxLength(100).IsRequired();
+        b.Property(x => x.Icon).HasColumnName("icon").HasMaxLength(50).IsRequired();
+        b.Property(x => x.ModuleKey).HasColumnName("module_key").HasMaxLength(80).IsRequired();
+        b.Property(x => x.PageKey).HasColumnName("page_key").HasMaxLength(80).IsRequired();
+        b.Property(x => x.RoutePath).HasColumnName("route_path").HasMaxLength(255).IsRequired();
+        b.Property(x => x.DisplayPosition).HasColumnName("display_position");
+        b.Property(x => x.IsDefault).HasColumnName("is_default");
+        b.Property(x => x.IsActive).HasColumnName("is_active");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(64);
+        b.Property(x => x.CreatedByName).HasColumnName("created_by_name").HasMaxLength(150);
+        b.Property(x => x.CreatedByEmail).HasColumnName("created_by_email").HasMaxLength(255);
+        b.Property(x => x.UpdatedBy).HasColumnName("updated_by").HasMaxLength(64);
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+
+        b.HasIndex(x => x.DisplayPosition).HasDatabaseName("idx_navigation_views_position");
+        b.HasIndex(x => x.IsActive).HasDatabaseName("idx_navigation_views_active");
+    }
+}
+
+public class PgNavigationViewRoleConfiguration : IEntityTypeConfiguration<PgNavigationViewRole>
+{
+    public void Configure(EntityTypeBuilder<PgNavigationViewRole> b)
+    {
+        b.ToTable("navigation_view_roles");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id").HasMaxLength(64);
+        b.Property(x => x.NavigationViewId).HasColumnName("navigation_view_id").HasMaxLength(64).IsRequired();
+        b.Property(x => x.RoleName).HasColumnName("role_name").HasMaxLength(32).IsRequired();
+
+        b.HasOne(x => x.NavigationView)
+            .WithMany(v => v.Roles)
+            .HasForeignKey(x => x.NavigationViewId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasIndex(x => new { x.NavigationViewId, x.RoleName })
+            .IsUnique()
+            .HasDatabaseName("uq_navigation_view_roles_view_role");
+        b.HasIndex(x => new { x.RoleName, x.NavigationViewId })
+            .HasDatabaseName("idx_navigation_view_roles_role_view");
+    }
+}
+
+public class PgUserGroupConfiguration : IEntityTypeConfiguration<PgUserGroup>
+{
+    public void Configure(EntityTypeBuilder<PgUserGroup> b)
+    {
+        b.ToTable("user_groups");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id").HasMaxLength(64);
+        b.Property(x => x.GroupName).HasColumnName("group_name").HasMaxLength(150).IsRequired();
+        b.Property(x => x.CompanyId).HasColumnName("company_id");
+        b.Property(x => x.CompanyName).HasColumnName("company_name").HasMaxLength(80);
+        b.Property(x => x.Role).HasColumnName("role").HasMaxLength(32).IsRequired();
+        b.Property(x => x.Designation).HasColumnName("designation").HasMaxLength(80);
+        b.Property(x => x.State).HasColumnName("state").HasMaxLength(80);
+        b.Property(x => x.City).HasColumnName("city").HasMaxLength(80);
+        b.Property(x => x.Description).HasColumnName("description").HasMaxLength(500);
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).IsRequired();
+        b.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id").HasMaxLength(64);
+        b.Property(x => x.CreatedAt).HasColumnName("created_at");
+        b.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+
+        b.HasIndex(x => x.Status).HasDatabaseName("idx_user_groups_status");
+        b.HasIndex(x => x.CompanyId).HasDatabaseName("idx_user_groups_company");
+        b.HasIndex(x => x.GroupName).HasDatabaseName("idx_user_groups_name");
+    }
+}
+
+public class PgUserGroupMemberConfiguration : IEntityTypeConfiguration<PgUserGroupMember>
+{
+    public void Configure(EntityTypeBuilder<PgUserGroupMember> b)
+    {
+        b.ToTable("user_group_members");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).HasColumnName("id").HasMaxLength(64);
+        b.Property(x => x.GroupId).HasColumnName("group_id").HasMaxLength(64).IsRequired();
+        b.Property(x => x.UserId).HasColumnName("user_id").HasMaxLength(64).IsRequired();
+        b.Property(x => x.AddedByUserId).HasColumnName("added_by_user_id").HasMaxLength(64);
+        b.Property(x => x.AddedAt).HasColumnName("added_at");
+        b.Property(x => x.Status).HasColumnName("status").HasMaxLength(20).IsRequired();
+
+        b.HasOne(x => x.Group)
+            .WithMany(g => g.Members)
+            .HasForeignKey(x => x.GroupId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasIndex(x => new { x.GroupId, x.UserId })
+            .IsUnique()
+            .HasDatabaseName("uq_user_group_members_group_user");
+        b.HasIndex(x => x.UserId).HasDatabaseName("idx_user_group_members_user");
     }
 }
