@@ -1,3 +1,5 @@
+using LumosEventCRM.Domain.Graphs;
+using LumosEventCRM.Domain.Reports;
 using LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -41,10 +43,65 @@ public class AppDbContext : DbContext
     public DbSet<PgNavigationViewRole> NavigationViewRoles => Set<PgNavigationViewRole>();
     public DbSet<PgUserGroup> UserGroups => Set<PgUserGroup>();
     public DbSet<PgUserGroupMember> UserGroupMembers => Set<PgUserGroupMember>();
+    public DbSet<PgCustomReport> CustomReports => Set<PgCustomReport>();
+    public DbSet<PgCustomReportShare> CustomReportShares => Set<PgCustomReportShare>();
+    public DbSet<PgCustomReportRun> CustomReportRuns => Set<PgCustomReportRun>();
+    public DbSet<PgCustomReportAudit> CustomReportAudits => Set<PgCustomReportAudit>();
+    public DbSet<PgCrmGraph> CrmGraphs => Set<PgCrmGraph>();
+    public DbSet<PgCrmGraphPermission> CrmGraphPermissions => Set<PgCrmGraphPermission>();
+    public DbSet<PgCrmGraphDashboard> CrmGraphDashboards => Set<PgCrmGraphDashboard>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<PgCustomReport>(entity =>
+        {
+            entity.HasIndex(e => new { e.IsActive, e.ModuleType });
+            entity.HasIndex(e => e.CreatedBy);
+            entity.HasIndex(e => e.VisibilityType);
+        });
+
+        modelBuilder.Entity<PgCustomReportShare>(entity =>
+        {
+            entity.HasIndex(e => new { e.ReportId, e.ShareType, e.SharedWithId }).IsUnique();
+            entity.HasIndex(e => new { e.ShareType, e.SharedWithId });
+            entity.HasOne(e => e.Report)
+                .WithMany(r => r.Shares)
+                .HasForeignKey(e => e.ReportId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PgCustomReportRun>(entity =>
+        {
+            entity.HasIndex(e => new { e.ReportId, e.ExecutedAt });
+        });
+
+        modelBuilder.Entity<PgCustomReportAudit>(entity =>
+        {
+            entity.HasIndex(e => new { e.ReportId, e.CreatedAt });
+        });
+
+        modelBuilder.Entity<PgCrmGraph>(entity =>
+        {
+            entity.HasIndex(e => new { e.IsActive, e.DataSource });
+            entity.HasIndex(e => e.CreatedByUserId);
+            entity.HasIndex(e => e.VisibilityType);
+        });
+
+        modelBuilder.Entity<PgCrmGraphPermission>(entity =>
+        {
+            entity.HasIndex(e => new { e.GraphId, e.UserId }).IsUnique();
+            entity.HasOne(e => e.Graph)
+                .WithMany(g => g.Permissions)
+                .HasForeignKey(e => e.GraphId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PgCrmGraphDashboard>(entity =>
+        {
+            entity.HasIndex(e => new { e.UserId, e.GraphId }).IsUnique();
+        });
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
         // Concurrency-safe PostgreSQL sequences for business identifiers

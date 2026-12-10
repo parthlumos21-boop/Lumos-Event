@@ -132,6 +132,15 @@ builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Team.IUserGroup
 builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Team.ITeamViewService, LumosEventCRM.Infrastructure.Services.Team.TeamViewService>();
 builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Calendar.ICalendarService, LumosEventCRM.Infrastructure.Services.Calendar.CalendarService>();
 builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.CommunicationActivities.ICommunicationActivityService, LumosEventCRM.Infrastructure.Services.CommunicationActivities.CommunicationActivityService>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Reports.QueryProviders.IReportQueryProvider, LumosEventCRM.Infrastructure.Services.Reports.QueryProviders.AccountsReportQueryProvider>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Reports.QueryProviders.IReportQueryProvider, LumosEventCRM.Infrastructure.Services.Reports.QueryProviders.DealsReportQueryProvider>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Reports.QueryProviders.IReportQueryProvider, LumosEventCRM.Infrastructure.Services.Reports.QueryProviders.QuotationsReportQueryProvider>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Reports.IAllModulesReportService, LumosEventCRM.Infrastructure.Services.Reports.AllModulesReportService>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Reports.ICustomReportService, LumosEventCRM.Infrastructure.Services.Reports.CustomReportService>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Reports.ICustomReportChartService, LumosEventCRM.Infrastructure.Services.Reports.CustomReportChartService>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Graphs.IGraphQueryService, LumosEventCRM.Infrastructure.Services.Graphs.GraphQueryService>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Graphs.IGraphService, LumosEventCRM.Infrastructure.Services.Graphs.GraphService>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Reports.IReportExportService, LumosEventCRM.Infrastructure.Services.Reports.ReportExportService>();
 
 // Background Reminder Worker (1-minute interval)
 builder.Services.AddHostedService<AppointmentReminderBackgroundService>();

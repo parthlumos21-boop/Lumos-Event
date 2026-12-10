@@ -1,4 +1,5 @@
 import {
+  BarChart2,
   Briefcase,
   Calendar,
   CalendarRange,
@@ -6,8 +7,10 @@ import {
   FileText,
   Handshake,
   LayoutDashboard,
+  PlusCircle,
   QrCode,
   Search,
+  TrendingUp,
   UserCheck,
   UserPlus,
   Users
@@ -76,6 +79,27 @@ export function getAdminSidebarConfig() {
               matchPrefixes: ['/admin/sales/quotations', '/admin/quotations'],
               children: [
                 { id: 'view-quotations', label: 'View Quotations', icon: Eye, to: '/admin/sales/quotations' }
+              ]
+            },
+            {
+              id: 'reports',
+              label: 'Reports',
+              icon: FileText,
+              type: 'nested',
+              matchPrefixes: ['/admin/reports'],
+              children: [
+                { id: 'custom-reports', label: 'Custom Reports', icon: FileText, to: '/admin/reports' }
+              ]
+            },
+            {
+              id: 'graphs',
+              label: 'Graphs',
+              icon: TrendingUp,
+              type: 'nested',
+              matchPrefixes: ['/admin/graphs'],
+              children: [
+                { id: 'add-graph', label: 'Add Graph', icon: PlusCircle, to: '/admin/graphs/create' },
+                { id: 'my-graphs', label: 'My Graphs', icon: BarChart2, to: '/admin/graphs' }
               ]
             }
           ]
@@ -160,6 +184,27 @@ export function getUserSidebarConfig() {
               matchPrefixes: ['/sales/quotations', '/user/sales/quotations', '/user/quotations', '/quotations'],
               children: [
                 { id: 'view-quotations', label: 'View Quotations', icon: Eye, to: '/sales/quotations' }
+              ]
+            },
+            {
+              id: 'reports',
+              label: 'Reports',
+              icon: FileText,
+              type: 'nested',
+              matchPrefixes: ['/user/reports', '/reports'],
+              children: [
+                { id: 'custom-reports', label: 'Custom Reports', icon: FileText, to: '/user/reports/shared' }
+              ]
+            },
+            {
+              id: 'graphs',
+              label: 'Graphs',
+              icon: TrendingUp,
+              type: 'nested',
+              matchPrefixes: ['/user/graphs'],
+              children: [
+                { id: 'add-graph', label: 'Add Graph', icon: PlusCircle, to: '/user/graphs/create' },
+                { id: 'my-graphs', label: 'My Graphs', icon: BarChart2, to: '/user/graphs' }
               ]
             }
           ]

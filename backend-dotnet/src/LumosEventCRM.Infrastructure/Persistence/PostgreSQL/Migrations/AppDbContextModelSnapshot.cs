@@ -33,33 +33,32 @@ namespace LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Migrations
 
             modelBuilder.HasSequence("seq_quotations_number");
 
-            modelBuilder.Entity("LumosEventCRM.Domain.Entities.PgCommunicationActivity", b =>
+            modelBuilder.Entity("LumosEventCRM.Domain.Graphs.PgCrmGraph", b =>
                 {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
                         .HasColumnName("id");
 
-                    b.Property<string>("Category")
+                    b.Property<string>("ChartType")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
-                        .HasColumnName("category");
+                        .HasColumnName("chart_type");
 
-                    b.Property<string>("CompanyId")
+                    b.Property<string>("ConfigJson")
                         .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("company_id");
-
-                    b.Property<string>("Content")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("content");
+                        .HasColumnType("jsonb")
+                        .HasColumnName("config_json");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedByName")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("created_by_name");
 
                     b.Property<string>("CreatedByUserId")
                         .IsRequired()
@@ -67,49 +66,366 @@ namespace LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("created_by_user_id");
 
-                    b.Property<bool>("IsDeleted")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_deleted");
-
-                    b.Property<Guid?>("ParentActivityId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("parent_activity_id");
-
-                    b.Property<string>("RelatedEntityId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("related_entity_id");
-
-                    b.Property<string>("RelatedEntityType")
+                    b.Property<string>("DataSource")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
-                        .HasColumnName("related_entity_type");
+                        .HasColumnName("data_source");
 
-                    b.Property<string>("ThreadOwnerUserId")
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<string>("FiltersJson")
                         .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("thread_owner_user_id");
+                        .HasColumnType("jsonb")
+                        .HasColumnName("filters_json");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<string>("VisibilityType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("visibility_type");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("ParentActivityId");
+                    b.HasIndex("CreatedByUserId");
 
-                    b.HasIndex("Category", "CreatedAt");
+                    b.HasIndex("VisibilityType");
 
-                    b.HasIndex("CompanyId", "CreatedAt");
+                    b.HasIndex("IsActive", "DataSource");
 
-                    b.HasIndex("CompanyId", "ThreadOwnerUserId");
+                    b.ToTable("crm_graphs");
+                });
 
-                    b.HasIndex("RelatedEntityType", "RelatedEntityId");
+            modelBuilder.Entity("LumosEventCRM.Domain.Graphs.PgCrmGraphDashboard", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
 
-                    b.ToTable("communication_activities");
+                    b.Property<string>("CardSize")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("card_size");
+
+                    b.Property<string>("GraphId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("graph_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "GraphId")
+                        .IsUnique();
+
+                    b.ToTable("crm_graph_dashboard");
+                });
+
+            modelBuilder.Entity("LumosEventCRM.Domain.Graphs.PgCrmGraphPermission", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("CanEdit")
+                        .HasColumnType("boolean")
+                        .HasColumnName("can_edit");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("GraphId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("graph_id");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GraphId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("crm_graph_permissions");
+                });
+
+            modelBuilder.Entity("LumosEventCRM.Domain.Reports.PgCustomReport", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ChartConfigJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("chart_config");
+
+                    b.Property<bool>("ChartEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("chart_enabled");
+
+                    b.Property<string>("ColumnSelectionMode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("column_selection_mode");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("CreatedByName")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("created_by_name");
+
+                    b.Property<string>("DateField")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("date_field");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<string>("GroupFiltersJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("group_filters");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("ModuleType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("module_type");
+
+                    b.Property<string>("OwnerFiltersJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("owner_filters");
+
+                    b.Property<string>("ReportName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("report_name");
+
+                    b.Property<string>("SelectedColumnsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("selected_columns");
+
+                    b.Property<DateOnly?>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("VisibilityType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("visibility_type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("VisibilityType");
+
+                    b.HasIndex("IsActive", "ModuleType");
+
+                    b.ToTable("crm_custom_reports");
+                });
+
+            modelBuilder.Entity("LumosEventCRM.Domain.Reports.PgCustomReportAudit", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("action");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("changed_by");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("NewDataJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("new_data");
+
+                    b.Property<string>("PreviousDataJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("previous_data");
+
+                    b.Property<string>("ReportId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("report_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId", "CreatedAt");
+
+                    b.ToTable("crm_custom_report_audits");
+                });
+
+            modelBuilder.Entity("LumosEventCRM.Domain.Reports.PgCustomReportRun", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("ExecutedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("executed_at");
+
+                    b.Property<string>("ExecutedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("executed_by");
+
+                    b.Property<string>("ExecutionStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("execution_status");
+
+                    b.Property<long>("ExecutionTimeMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("execution_time_ms");
+
+                    b.Property<string>("ExportType")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("export_type");
+
+                    b.Property<string>("ReportId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("report_id");
+
+                    b.Property<int>("TotalRecords")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_records");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId", "ExecutedAt");
+
+                    b.ToTable("crm_custom_report_runs");
+                });
+
+            modelBuilder.Entity("LumosEventCRM.Domain.Reports.PgCustomReportShare", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ReportId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("report_id");
+
+                    b.Property<string>("ShareType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("share_type");
+
+                    b.Property<string>("SharedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("shared_by");
+
+                    b.Property<string>("SharedWithId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("shared_with_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShareType", "SharedWithId");
+
+                    b.HasIndex("ReportId", "ShareType", "SharedWithId")
+                        .IsUnique();
+
+                    b.ToTable("crm_custom_report_shares");
                 });
 
             modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgAccountOwnershipHistory", b =>
@@ -2953,6 +3269,28 @@ namespace LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Migrations
                     b.ToTable("user_table_views", (string)null);
                 });
 
+            modelBuilder.Entity("LumosEventCRM.Domain.Graphs.PgCrmGraphPermission", b =>
+                {
+                    b.HasOne("LumosEventCRM.Domain.Graphs.PgCrmGraph", "Graph")
+                        .WithMany("Permissions")
+                        .HasForeignKey("GraphId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Graph");
+                });
+
+            modelBuilder.Entity("LumosEventCRM.Domain.Reports.PgCustomReportShare", b =>
+                {
+                    b.HasOne("LumosEventCRM.Domain.Reports.PgCustomReport", "Report")
+                        .WithMany("Shares")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Report");
+                });
+
             modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgNavigationViewRole", b =>
                 {
                     b.HasOne("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgNavigationView", "NavigationView")
@@ -2982,6 +3320,16 @@ namespace LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Migrations
                         .IsRequired();
 
                     b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("LumosEventCRM.Domain.Graphs.PgCrmGraph", b =>
+                {
+                    b.Navigation("Permissions");
+                });
+
+            modelBuilder.Entity("LumosEventCRM.Domain.Reports.PgCustomReport", b =>
+                {
+                    b.Navigation("Shares");
                 });
 
             modelBuilder.Entity("LumosEventCRM.Infrastructure.Persistence.PostgreSQL.Entities.PgNavigationView", b =>

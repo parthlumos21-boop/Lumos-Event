@@ -39,6 +39,12 @@ const UserTeamViewPage = lazy(() => import('./modules/team/pages/UserTeamViewPag
 const AdminCalendarPage = lazy(() => import('./modules/calendar/pages/AdminCalendarPage'));
 const UserCalendarPage = lazy(() => import('./modules/calendar/pages/UserCalendarPage'));
 const CommunicationActivitiesPage = lazy(() => import('./modules/communication-activities/pages/CommunicationActivitiesPage'));
+const CustomReports = lazy(() => import('./modules/reports/admin/pages/CustomReports'));
+const ReportBuilderPage = lazy(() => import('./modules/reports/admin/pages/ReportBuilderPage'));
+const SharedReports = lazy(() => import('./modules/reports/employee/pages/SharedReports'));
+const ViewReportPage = lazy(() => import('./modules/reports/components/ViewReportPage'));
+const MyGraphsPage = lazy(() => import('./modules/graphs/pages/MyGraphsPage'));
+const GraphBuilderPage = lazy(() => import('./modules/graphs/pages/GraphBuilderPage'));
 const AccountList = lazy(() => import('./modules/crm/accounts/pages/AccountList'));
 const AccountDetails = lazy(() => import('./modules/crm/accounts/pages/AccountDetails'));
 const DealList = lazy(() => import('./modules/crm/deals/pages/DealList'));
@@ -115,6 +121,13 @@ function App() {
             <Route path="team-view" element={withCRMSuspense(<AdminTeamViewPage />)} />
             <Route path="calendar" element={withCRMSuspense(<AdminCalendarPage />)} />
             <Route path="communication-activities" element={withCRMSuspense(<CommunicationActivitiesPage mode="admin" />)} />
+            <Route path="reports" element={withCRMSuspense(<CustomReports />)} />
+            <Route path="reports/create" element={withCRMSuspense(<ReportBuilderPage />)} />
+            <Route path="reports/:id/edit" element={withCRMSuspense(<ReportBuilderPage />)} />
+            <Route path="reports/:id/view" element={withCRMSuspense(<ViewReportPage isAdmin />)} />
+            <Route path="graphs" element={withCRMSuspense(<MyGraphsPage isAdmin />)} />
+            <Route path="graphs/create" element={withCRMSuspense(<GraphBuilderPage isAdmin />)} />
+            <Route path="graphs/:id/edit" element={withCRMSuspense(<GraphBuilderPage isAdmin />)} />
             <Route path="crm/accounts/my" element={withCRMSuspense(<AccountList portal="admin" onlyMine />)} />
             <Route path="crm/accounts/search" element={withCRMSuspense(<AccountList portal="admin" />)} />
             <Route path="crm/accounts/:id" element={withCRMSuspense(<AccountDetails portal="admin" />)} />
@@ -154,6 +167,11 @@ function App() {
             <Route path="team-view" element={withCRMSuspense(<UserTeamViewPage />)} />
             <Route path="calendar" element={withCRMSuspense(<UserCalendarPage />)} />
             <Route path="communication-activities" element={withCRMSuspense(<CommunicationActivitiesPage mode="employee" />)} />
+            <Route path="reports/shared" element={withCRMSuspense(<SharedReports />)} />
+            <Route path="reports/:id/view" element={withCRMSuspense(<ViewReportPage isAdmin={false} />)} />
+            <Route path="graphs" element={withCRMSuspense(<MyGraphsPage isAdmin={false} />)} />
+            <Route path="graphs/create" element={withCRMSuspense(<GraphBuilderPage isAdmin={false} />)} />
+            <Route path="graphs/:id/edit" element={withCRMSuspense(<GraphBuilderPage isAdmin={false} />)} />
             <Route path="crm/accounts/my" element={withCRMSuspense(<AccountList portal="user" onlyMine />)} />
             <Route path="crm/accounts/search" element={withCRMSuspense(<AccountList portal="user" />)} />
             <Route path="crm/accounts/:id" element={withCRMSuspense(<AccountDetails portal="user" />)} />
@@ -185,6 +203,11 @@ function App() {
             <Route path="team-view" element={withCRMSuspense(<UserTeamViewPage />)} />
             <Route path="calendar" element={withCRMSuspense(<UserCalendarPage />)} />
             <Route path="communication-activities" element={withCRMSuspense(<CommunicationActivitiesPage mode="employee" />)} />
+            <Route path="reports/shared" element={withCRMSuspense(<SharedReports />)} />
+            <Route path="reports/:id/view" element={withCRMSuspense(<ViewReportPage isAdmin={false} />)} />
+            <Route path="graphs" element={withCRMSuspense(<MyGraphsPage isAdmin={false} />)} />
+            <Route path="graphs/create" element={withCRMSuspense(<GraphBuilderPage isAdmin={false} />)} />
+            <Route path="graphs/:id/edit" element={withCRMSuspense(<GraphBuilderPage isAdmin={false} />)} />
             <Route path="crm/accounts/my" element={withCRMSuspense(<AccountList portal="user" onlyMine />)} />
             <Route path="crm/accounts/search" element={withCRMSuspense(<AccountList portal="user" />)} />
             <Route path="crm/accounts/:id" element={withCRMSuspense(<AccountDetails portal="user" />)} />
