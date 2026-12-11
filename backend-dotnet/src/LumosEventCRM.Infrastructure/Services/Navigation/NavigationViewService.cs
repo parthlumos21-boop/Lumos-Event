@@ -67,7 +67,9 @@ public class NavigationViewService : INavigationViewService
         "/user/crm/accounts/search",
         "/user/crm/deals/my",
         "/user/crm/deals/search",
-        "/sales/quotations"
+        "/sales/quotations",
+        "/admin/graph-studio/dashboard",
+        "/user/graph-studio/dashboard"
     };
 
     private static readonly HashSet<string> AllowedRoles = new(StringComparer.OrdinalIgnoreCase)

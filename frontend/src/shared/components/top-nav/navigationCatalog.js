@@ -83,5 +83,13 @@ export const ALLOWED_NAV_MODULES = [
       { pageKey: 'user_appointment', label: 'Appointment (User)', routePath: '/user/appointment' },
       { pageKey: 'admin_employees', label: 'Employees (Admin)', routePath: '/admin/employees' }
     ]
+  },
+  {
+    moduleKey: 'graph-dashboard',
+    label: 'Graph Dashboard',
+    pages: [
+      { pageKey: 'admin_graph_dashboard', label: 'Graph Dashboard (Admin)', routePath: '/admin/graph-studio/dashboard' },
+      { pageKey: 'user_graph_dashboard', label: 'Graph Dashboard (User)', routePath: '/user/graph-studio/dashboard' }
+    ]
   }
 ];

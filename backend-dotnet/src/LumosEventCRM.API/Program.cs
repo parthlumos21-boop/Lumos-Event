@@ -140,6 +140,7 @@ builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Reports.ICustom
 builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Reports.ICustomReportChartService, LumosEventCRM.Infrastructure.Services.Reports.CustomReportChartService>();
 builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Graphs.IGraphQueryService, LumosEventCRM.Infrastructure.Services.Graphs.GraphQueryService>();
 builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Graphs.IGraphService, LumosEventCRM.Infrastructure.Services.Graphs.GraphService>();
+builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Graphs.IGraphDashboardService, LumosEventCRM.Infrastructure.Services.Graphs.GraphDashboardService>();
 builder.Services.AddScoped<LumosEventCRM.Infrastructure.Services.Reports.IReportExportService, LumosEventCRM.Infrastructure.Services.Reports.ReportExportService>();
 
 // Background Reminder Worker (1-minute interval)

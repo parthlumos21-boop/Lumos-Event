@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import BaseModal from '../../modals/BaseModal';
+import SearchableSelect from '../../../modules/graphs/components/SearchableSelect';
 import { ALLOWED_NAV_MODULES, NAV_ICON_MAP, NAV_ICON_OPTIONS } from './navigationCatalog';
 
 export const CreateNavigationTabModal = ({
@@ -145,32 +146,22 @@ export const CreateNavigationTabModal = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label className="block text-[12px] font-medium text-gray-700 mb-1">Module</label>
-            <select
+            <SearchableSelect
               value={moduleKey}
-              onChange={(e) => handleModuleChange(e.target.value)}
-              className="w-full h-9 px-2.5 border border-gray-200 rounded-lg text-[13px] bg-white focus:outline-none focus:border-[#31747d]"
-            >
-              {ALLOWED_NAV_MODULES.map((m) => (
-                <option key={m.moduleKey} value={m.moduleKey}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
+              onChange={handleModuleChange}
+              options={ALLOWED_NAV_MODULES.map((m) => ({ value: m.moduleKey, label: m.label }))}
+              searchPlaceholder="Search module..."
+            />
           </div>
 
           <div>
             <label className="block text-[12px] font-medium text-gray-700 mb-1">Page / Route</label>
-            <select
+            <SearchableSelect
               value={currentPage.pageKey}
-              onChange={(e) => setPageKey(e.target.value)}
-              className="w-full h-9 px-2.5 border border-gray-200 rounded-lg text-[13px] bg-white focus:outline-none focus:border-[#31747d]"
-            >
-              {currentModule.pages.map((p) => (
-                <option key={p.pageKey} value={p.pageKey}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+              onChange={setPageKey}
+              options={currentModule.pages.map((p) => ({ value: p.pageKey, label: p.label }))}
+              searchPlaceholder="Search page..."
+            />
           </div>
         </div>
 

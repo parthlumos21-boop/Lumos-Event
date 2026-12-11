@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Pencil, Plus, RefreshCw, Search, Trash2, TrendingUp } from 'lucide-react';
+import { LayoutGrid, Pencil, Plus, RefreshCw, Search, Trash2, TrendingUp } from 'lucide-react';
 import graphApi from '../services/graphApi';
 import GraphRenderer from '../components/GraphRenderer';
 
@@ -96,6 +96,14 @@ export const MyGraphsPage = ({ isAdmin = false }) => {
             className="h-8 w-8 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 flex items-center justify-center cursor-pointer"
           >
             <RefreshCw size={14} />
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(isAdmin ? '/admin/graph-studio/dashboard-setup' : '/user/graph-studio/dashboard')}
+            className="h-8 px-3 rounded-lg border border-[#31747d] text-[#31747d] hover:bg-[#E9F0F0] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <LayoutGrid size={14} />
+            <span>Dashboard Graph</span>
           </button>
           <button
             type="button"

@@ -60,8 +60,11 @@ export const GraphRenderer = React.memo(({ result, height = 280 }) => {
   const isHorizontal = chartType === 'horizontal-bar';
   const keys = (isStacked || isGrouped) && seriesKeys.length > 0 ? seriesKeys : ['value'];
 
+  const outerR = Math.min(90, Math.floor(height * 0.32));
+  const innerR = chartType === 'donut' ? Math.floor(outerR * 0.58) : 0;
+
   return (
-    <div className="w-full" style={{ height }}>
+    <div className="w-full overflow-hidden" style={{ height }}>
       <ResponsiveContainer width="100%" height="100%" debounce={150}>
         {chartType === 'pie' || chartType === 'donut' ? (
           <PieChart>
@@ -70,9 +73,9 @@ export const GraphRenderer = React.memo(({ result, height = 280 }) => {
               dataKey="value"
               nameKey="name"
               cx="50%"
-              cy="50%"
-              innerRadius={chartType === 'donut' ? 55 : 0}
-              outerRadius={95}
+              cy="46%"
+              innerRadius={innerR}
+              outerRadius={outerR}
               isAnimationActive={false}
               label={config.showLabels}
             >
@@ -81,7 +84,7 @@ export const GraphRenderer = React.memo(({ result, height = 280 }) => {
               ))}
             </Pie>
             <Tooltip />
-            {config.showLegend !== false && <Legend />}
+            {config.showLegend !== false && <Legend wrapperStyle={{ fontSize: '10px' }} />}
           </PieChart>
         ) : chartType === 'line' ? (
           <LineChart data={flatData} margin={{ top: 16, right: 20, bottom: 10, left: 0 }}>
@@ -118,17 +121,23 @@ export const GraphRenderer = React.memo(({ result, height = 280 }) => {
             {config.showGrid !== false && <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />}
             {isHorizontal ? (
               <>
-                <XAxis type="number" padding={{ right: 20 }} tick={{ fontSize: 11 }} />
-                <YAxis type="category" dataKey="name" width={100} tick={{ fontSize: 11 }} />
+                <XAxis type="number" padding={{ right: 20 }} tick={{ fontSize: 10 }} />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  width={105}
+                  tick={{ fontSize: 10 }}
+                  tickFormatter={(v) => (String(v).length > 14 ? `${String(v).slice(0, 14)}…` : v)}
+                />
               </>
             ) : (
               <>
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis padding={{ top: 20 }} tick={{ fontSize: 11 }} />
+                <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                <YAxis padding={{ top: 16 }} tick={{ fontSize: 10 }} />
               </>
             )}
             <Tooltip />
-            {config.showLegend !== false && <Legend />}
+            {config.showLegend !== false && <Legend wrapperStyle={{ fontSize: '10px' }} />}
             {keys.map((k, idx) => (
               <Bar
                 key={k}

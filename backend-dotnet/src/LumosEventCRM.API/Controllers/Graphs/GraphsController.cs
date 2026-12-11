@@ -12,11 +12,13 @@ public class GraphsController : ControllerBase
 {
     private readonly IGraphService _service;
     private readonly IGraphQueryService _queryService;
+    private readonly IGraphDashboardService _dashboardService;
 
-    public GraphsController(IGraphService service, IGraphQueryService queryService)
+    public GraphsController(IGraphService service, IGraphQueryService queryService, IGraphDashboardService dashboardService)
     {
         _service = service;
         _queryService = queryService;
+        _dashboardService = dashboardService;
     }
 
     [HttpGet("data-sources")]
@@ -80,6 +82,12 @@ public class GraphsController : ControllerBase
     {
         var user = User.ToCurrentUser();
         var graph = await _service.GetByIdAsync(id, user.Id, user.IsAdmin, ct);
+        if (graph == null && !user.IsAdmin)
+        {
+            var assigned = await _dashboardService.GetEmployeeLayoutAsync(user.Id, false, ct);
+            if (assigned.Any(a => a.GraphId == id))
+                graph = await _service.GetByIdAsync(id, user.Id, true, ct);
+        }
         if (graph == null) return NotFound(new { success = false, message = "Graph not found." });
 
         var req = new GraphPreviewRequest(graph.DataSource, graph.ChartType, graph.Config, graph.Filters);
