@@ -40,7 +40,7 @@ export const KPIGrid = ({ overview, isAdmin = false, onNavigate }) => {
           value: formatINRCompact(overview?.poValue),
           subtitle: 'Converted value',
           icon: BarChart3,
-          to: '/admin/crm/deals/search'
+          to: '/admin/crm/deals/search?status=convert_to_po'
         }
       ]
     : [
@@ -66,7 +66,7 @@ export const KPIGrid = ({ overview, isAdmin = false, onNavigate }) => {
           value: formatINRCompact(overview?.poValue),
           subtitle: 'Converted value',
           icon: BarChart3,
-          to: '/user/crm/deals/my'
+          to: '/user/crm/deals/my?status=convert_to_po'
         }
       ];
 

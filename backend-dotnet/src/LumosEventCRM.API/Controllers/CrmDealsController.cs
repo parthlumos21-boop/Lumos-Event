@@ -536,7 +536,14 @@ public class CrmDealsController : ControllerBase
         }
 
         var stages = SplitCsv(filter.Stages ?? filter.Status).Select(NormalizeStatus).ToList();
-        if (stages.Count > 0) q = q.Where(x => stages.Contains(x.Status));
+        if (stages.Count > 0)
+        {
+            var expandedStages = stages
+                .SelectMany(s => new[] { s, s.Replace('_', ' ') })
+                .Distinct()
+                .ToList();
+            q = q.Where(x => expandedStages.Contains(x.Status.ToLower()));
+        }
 
         if (!string.IsNullOrWhiteSpace(filter.DealNumber))
         {

@@ -52,7 +52,7 @@ export const DealList = ({ portal = 'admin', onlyMine = false }) => {
   const [userOptions, setUserOptions] = useState([]);
 
   const [searchParams] = useSearchParams();
-  const initialStage = searchParams.get('stage');
+  const initialStage = searchParams.get('status') || searchParams.get('stage');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [appliedFilters, setAppliedFilters] = useState(() =>
     initialStage ? { stages: [initialStage] } : {}

@@ -314,8 +314,8 @@ export const AppointmentForm = ({ portalType = 'admin' }) => {
                       {...register('reference')}
                       className="w-full px-4 py-3 rounded-xl border border-gray-300 bg-white text-[#2f767f] focus:outline-none focus:ring-2 focus:ring-[#2f767f]/20 focus:border-[#2f767f] transition-all font-sans cursor-pointer"
                     >
-                      {REFERENCE_OPTIONS.map((refItem) => (
-                        <option key={refItem} value={refItem}>
+                      {REFERENCE_OPTIONS.map((refItem, idx) => (
+                        <option key={`${refItem}-${idx}`} value={refItem}>
                           {refItem}
                         </option>
                       ))}

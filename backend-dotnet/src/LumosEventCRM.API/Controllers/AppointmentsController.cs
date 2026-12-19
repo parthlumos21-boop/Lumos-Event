@@ -63,12 +63,12 @@ public class AppointmentsController : ControllerBase
         var clientName = GetString(body, "clientName");
         var location = GetString(body, "location");
         var contact = GetString(body, "contact");
-        var requirements = GetString(body, "requirements");
+        var requirements = GetString(body, "requirements") ?? "";
         var appointmentDateStr = GetString(body, "appointmentDate");
         var appointmentTime = GetString(body, "appointmentTime");
 
         if (string.IsNullOrWhiteSpace(clientName) || string.IsNullOrWhiteSpace(location) ||
-            string.IsNullOrWhiteSpace(contact) || string.IsNullOrWhiteSpace(requirements) ||
+            string.IsNullOrWhiteSpace(contact) ||
             string.IsNullOrWhiteSpace(appointmentDateStr) || string.IsNullOrWhiteSpace(appointmentTime))
         {
             return BadRequest(new { success = false, message = "All required appointment fields must be provided." });

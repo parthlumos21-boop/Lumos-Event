@@ -50,8 +50,8 @@ export const UpcomingRemindersPanel = ({
             No pending reminders.
           </div>
         ) : (
-          <div className="space-y-1.5">
-            {reminders.slice(0, 5).map((rem) => {
+          <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-1">
+            {reminders.map((rem) => {
               const targetPath = `${basePath}/${
                 rem.entityType === 'deal' ? 'deals' : 'accounts'
               }/${rem.entityId}`;

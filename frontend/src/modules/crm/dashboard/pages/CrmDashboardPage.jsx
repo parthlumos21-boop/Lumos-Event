@@ -76,7 +76,7 @@ export const CrmDashboardPage = ({ mode = 'employee' }) => {
     }
   ];
 
-  const STAGE_COLORS = ['#31747d', '#64748B', '#F59E0B', '#3B82F6', '#16A34A'];
+  const STAGE_COLORS = ['#31747d', '#0EA5E9', '#F59E0B', '#3B82F6', '#16A34A'];
   const totalSalesDeals = salesRows.reduce((sum, r) => sum + (r.count || 0), 0);
   const donutGradient = (() => {
     if (totalSalesDeals === 0) return 'conic-gradient(#E2E6E7 0deg 360deg)';
@@ -213,7 +213,7 @@ export const CrmDashboardPage = ({ mode = 'employee' }) => {
                           className="cursor-pointer hover:opacity-80 transition-opacity"
                           onClick={() =>
                             navigate(
-                              `${base}/deals/${isAdmin ? 'search' : 'my'}?stage=${encodeURIComponent(row.label)}`
+                              `${base}/deals/${isAdmin ? 'search' : 'my'}?status=${encodeURIComponent(row.key || row.label)}`
                             )
                           }
                         >
